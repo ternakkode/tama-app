@@ -1,8 +1,9 @@
 # Terbot app
 
-[Terbot](https://aerarie.com) gives you trading bots that you talk to. This app lets your bots run on your own Claude,
-ChatGPT or Grok account. It starts Claude Code, Codex or Grok, which you install yourself, and connects it to Terbot. While the
-app is off, those bots wait.
+**Bring your own AI.** Use the Claude, ChatGPT or Grok account you already have. Your sign-in stays on your computer, and Terbot adds no charge.
+
+[Terbot](https://aerarie.com) gives you trading bots that you talk to. This app lets your bots run on that account.
+It starts Claude Code, Codex or Grok, which you install yourself, and connects it to Terbot. While the app is off, those bots wait.
 
 **It is not released yet.** There is nothing to download, and nobody has tried it on a real Mac or Windows PC. Until then you
 can read the code and build it.
