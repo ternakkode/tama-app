@@ -108,16 +108,19 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: packages
           merge-multiple: true
-      - name: Check the names and the key for updates
+      - name: Check the names
         run: |
           version="${GITHUB_REF_NAME#v}"
           cd packages
           ls "Terbot-$version.dmg" "Terbot-$version.tar.gz" "Terbot-Setup-$version.exe" "Terbot-$version.exe" "terbot_${version}_amd64.deb"
-          [ -n "$TERBOT_UPDATES_KEY" ] || { echo "TERBOT_UPDATES_KEY is empty: this app could never update itself"; exit 1; }
+          [ -n "$TERBOT_UPDATES_KEY" ] || echo "NO UPDATES: TERBOT_UPDATES_KEY is empty"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: packages/*
@@ -125,4 +128,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" packages/* --draft --verify-tag --title "Terbot ${GITHUB_REF_NAME#v}" --notes "Built from $GITHUB_SHA. How to check a file is in the README."
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed "s/@VERSION@/$version/g; s/@COMMIT@/$GITHUB_SHA/" package/release-notes.md >notes.md
+          gh release create "$GITHUB_REF_NAME" packages/* --draft --verify-tag --title "Terbot $version" --notes-file notes.md

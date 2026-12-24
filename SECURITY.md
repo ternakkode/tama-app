@@ -15,4 +15,4 @@ These count as holes, for example:
 
 A hole in Claude Code, Codex or Grok itself belongs to its maker. Tell us too when this app makes it reachable.
 
-There is no release yet. Later, only the newest one gets fixes.
+Only the newest release gets fixes.

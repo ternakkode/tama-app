@@ -16,6 +16,7 @@ trap 'rm -rf "$tree"' EXIT
 install -D -m 0755 "$program" "$tree/usr/bin/terbot-tray"
 install -D -m 0644 terbot.desktop "$tree/usr/share/applications/terbot.desktop"
 install -D -m 0644 terbot.svg "$tree/usr/share/icons/hicolor/scalable/apps/terbot.svg"
+install -D -m 0644 licences.txt "$tree/usr/share/doc/terbot/copyright"
 mkdir "$tree/DEBIAN"
 cat >"$tree/DEBIAN/control" <<END
 Package: terbot

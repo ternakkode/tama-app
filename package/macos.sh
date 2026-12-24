@@ -17,7 +17,7 @@ rm -rf "$window"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${programs[@]}" -output "$app/Contents/MacOS/terbot-tray"
 version=$("$app/Contents/MacOS/terbot-tray" --version | cut -d' ' -f2)
-install -m 644 terbot.icns "$app/Contents/Resources/"
+install -m 644 terbot.icns licences.txt "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/" Info.plist >"$app/Contents/Info.plist"
 
 identity="${TERBOT_APPLE_IDENTITY:-}"

@@ -14,7 +14,7 @@ network. That is the reason for most of what follows.
 | A stranger whose text a bot reads | Make the bot ask for a command or a file | The start settings and the watch, below |
 | Terbot's server, or whoever broke into it | Send any message | No message names a program, a file, a folder or a setting. The app checks each one. They can still have the user's models answer, and read those answers |
 | A page or a link | Ask to connect a computer to someone else's account | The approval reaches only the computer whose browser gave it |
-| Whoever can change this repository or its releases | Put another file there | Installed apps on macOS and Windows take only updates that are signed with a key that is not on GitHub. For a first download, and on Linux, there is only GitHub's attestation. It names the version of the code that a file was built from, not whether that code is good |
+| Whoever can change this repository or its releases | Put another file there | The app takes no updates by itself yet. Later, on macOS and Windows, it takes only those that are signed with a key that is not on GitHub. For a download there is only GitHub's attestation. It names the version of the code that a file was built from, not whether that code is good |
 | Another user of the same computer | Read a program's arguments, or call the app's tool server | No secret stands in an argument, and each session has a password of its own |
 | A program that the user starts | Read the app's folder, with the key and the sign-ins | Nothing. It has the user's rights |
 
@@ -191,6 +191,8 @@ so the tray app keeps one Tokio runtime for as long as it runs.
   and colors it itself.
 
 ## Updates
+
+The releases have no key for updates yet, so an installed app never looks for one. What follows holds once `TERBOT_UPDATES_KEY` is set.
 
 - **On macOS and Windows the app replaces itself**: it looks at its start and every hour. On Linux it only says "Update the app",
   because installing a `.deb` needs root.

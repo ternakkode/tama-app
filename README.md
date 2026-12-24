@@ -5,8 +5,8 @@
 [Terbot](https://aerarie.com) gives you trading bots that you talk to. This app lets your bots run on that account.
 It starts Claude Code, Codex or Grok, which you install yourself, and connects it to Terbot. While the app is off, those bots wait.
 
-**It is not released yet.** There is nothing to download, and nobody has tried it on a real Mac or Windows PC. Until then you
-can read the code and build it.
+**[Download it](https://github.com/ternakkode/terbot-app/releases/latest)** for macOS, Windows, Debian and Ubuntu. That page also says how to open it, because Apple and Microsoft do not know this app yet
+and your system will warn you. It is an early version: it was tried on Linux, and not yet on a real Mac or Windows PC.
 
 Terbot makes this app. Anthropic, OpenAI and SpaceXSI (x.ai) did not make it and do not endorse it. Claude, ChatGPT, Codex and Grok are their names.
 
@@ -92,7 +92,7 @@ What you build yourself never updates itself. The app needs one of the three pro
 
 ## Check a download
 
-This is for later, when there are releases. Each release will come from [one public script](.github/workflows/packages.yml) on GitHub's computers. With
+Each release comes from [one public script](.github/workflows/packages.yml) on GitHub's computers. With
 [GitHub's command line](https://cli.github.com), this tells you whether a file was built there, and from which version of this code:
 
 ```sh
@@ -100,9 +100,7 @@ gh attestation verify <file> --repo ternakkode/terbot-app --signer-workflow tern
 ```
 
 - It does not say that the code is good, nor who changed it. Read the code of that version for that.
-- On macOS and Windows an installed app takes an update only when it is signed with a key that is on our own computer, not on GitHub and not on Terbot's server. The
-  update files carry this signature (`macos.minisig`, `windows.minisig`), and you can check it with [minisign](https://jedisct1.github.io/minisign/).
-- The app looks for updates here on GitHub every hour. So GitHub sees your internet address too.
+- The app does not update itself yet. Look at the [releases](https://github.com/ternakkode/terbot-app/releases) for a newer one, and install it over the old one.
 
 ## Remove it
 

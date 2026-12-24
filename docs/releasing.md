@@ -1,6 +1,8 @@
 # Releasing
 
-GitHub builds the packages from a tag and makes a draft. A maintainer checks the files, signs the updates on their own computer, and publishes the draft. No release exists yet.
+GitHub builds the packages from a tag and makes a draft. A maintainer checks the files, signs the updates on their own computer, and publishes the draft.
+
+**For now the releases are unsigned, and the app does not update itself.** The key for updates and the certificates of Apple and Windows are missing. The parts below that are marked "later" wait for them.
 
 | System | Script | Result |
 |---|---|---|
@@ -8,11 +10,11 @@ GitHub builds the packages from a tag and makes a draft. A maintainer checks the
 | Windows | `package/windows.ps1` | `Terbot-Setup-<version>.exe` for users and `Terbot-<version>.exe` for updates, for x64. The installer needs no administrator |
 | Debian, Ubuntu | `package/linux.sh` | `terbot_<version>_<architecture>.deb`. It installs only where the C library is as new as the builder needs, so the workflow takes Ubuntu 22.04, the oldest that GitHub offers |
 
-Each script also runs by itself on its own system and writes to `target/package/`. On macOS and Windows the app updates itself. On Linux users install the next `.deb`.
+Each script also runs by itself on its own system and writes to `target/package/`. Once there is a key for updates, the app updates itself on macOS and Windows. On Linux users install the next `.deb`.
 
-## Once, before the first release
+## Once
 
-1. **Make the key for updates** on your own computer, with [minisign](https://jedisct1.github.io/minisign/) 2:
+1. **Later: make the key for updates** on your own computer, with [minisign](https://jedisct1.github.io/minisign/) 2:
 
    ```sh
    minisign -G -p terbot-updates.pub -s terbot-updates.key
@@ -21,14 +23,14 @@ Each script also runs by itself on its own system and writes to `target/package/
    Give it a password, and keep a copy of both offline. **The secret key never goes to GitHub or to a server.** Whoever has it and its password can run code on every
    user's computer. When it is lost, no installed app can be updated, and every user has to install the next one by hand.
 2. **Write the public key**, the second line of `terbot-updates.pub`, into `TERBOT_UPDATES_KEY` in `.github/workflows/packages.yml` and into the README, and commit both. It stands in the
-   repository and not in a setting of GitHub, so that everyone sees when it changes. The workflow makes no release without it.
+   repository and not in a setting of GitHub, so that everyone sees when it changes. Without it the workflow says `NO UPDATES`, and users of that release install the next one by hand. Change `package/release-notes.md` and "Check a download" in the README with it.
 3. **Set up the repository** on GitHub, under Settings:
    - General, Releases: turn on release immutability. A published file can then never be changed.
    - Rules: only maintainers may make, move or delete tags `v*`, and nobody pushes to `main` by force.
    - Environments: make `release`, let only `main` and tags `v*` use it, and ask for a maintainer's approval.
    - Actions: allow only actions of GitHub, named by a full commit.
    - Advanced Security: turn on private vulnerability reporting. [SECURITY.md](../SECURITY.md) sends people there.
-4. **For macOS, save these secrets in the environment `release`**, not in the repository. Without the first two the script says `NOT SIGNED`, and without the other three `NOT CHECKED BY APPLE`.
+4. **Later: for macOS, save these secrets in the environment `release`**, not in the repository. Without the first two the script says `NOT SIGNED`, and without the other three `NOT CHECKED BY APPLE`.
 
    | Secret | What it holds |
    |---|---|
@@ -37,14 +39,19 @@ Each script also runs by itself on its own system and writes to `target/package/
    | `TERBOT_APPLE_KEY` | The text of an App Store Connect API key, a `.p8` file, for Apple's check |
    | `TERBOT_APPLE_KEY_ID`, `TERBOT_APPLE_KEY_ISSUER` | The key's id and its issuer |
 
-5. **Decide how Windows files are signed.** The workflow does not do it. To sign a file afterwards changes it, and GitHub's attestation no longer fits, so it has to happen in the workflow, with a
+5. **Later: decide how Windows files are signed.** The workflow does not do it. To sign a file afterwards changes it, and GitHub's attestation no longer fits, so it has to happen in the workflow, with a
    signing service. Until then Windows warns users who start the installer.
-6. **Add the licences of the libraries to the packages.** Most of them ask that their text comes along, and the scripts do not add it yet. All of them fit Apache 2.0. `option-ext` (MPL 2.0) also asks that
-   users are told where its code is.
+
+The packages carry `package/licences.txt`, because most libraries ask that their licence comes along, and `option-ext` (MPL 2.0) that users are told where its code is.
 
 ## Each release
 
 1. Raise `version` in `Cargo.toml`, run `cargo update --workspace`, and commit both files. The app only takes a higher version.
+   When a library changed, make the licences again with [cargo-about](https://github.com/EmbarkStudios/cargo-about), and commit them:
+
+   ```sh
+   cargo about generate --locked -c package/licences/about.toml package/licences/about.hbs -o package/licences.txt
+   ```
 2. **Read all that changed since the last tag**, also in `Cargo.lock`. Your signature says that you did.
 3. Tag that commit and push the tag:
 
@@ -62,7 +69,7 @@ Each script also runs by itself on its own system and writes to `target/package/
    done
    ```
 5. Install them on a real Mac, a real Windows PC and Linux, and look that they start and connect.
-6. Sign the two files for updates. It asks for the key's password:
+6. Later: sign the two files for updates. It asks for the key's password:
 
    ```sh
    export TERBOT_UPDATES_KEY_FILE=<path>/terbot-updates.key TERBOT_UPDATES_KEY=<the public key>
@@ -71,14 +78,14 @@ Each script also runs by itself on its own system and writes to `target/package/
    ```
 
    This writes `macos.minisig` and `windows.minisig` beside them, with the system and the version inside the signature.
-7. Add both to the draft, and only then publish it as the latest release:
+7. Publish the draft as the latest release. When there is a key for updates, add both `.minisig` files first:
 
    ```sh
    gh release upload v<version> macos.minisig windows.minisig --repo ternakkode/terbot-app
    gh release edit v<version> --draft=false --latest --repo ternakkode/terbot-app
    ```
 
-   Installed apps look every hour. Every release that is marked as the latest needs both `.minisig` files, or the apps find no update.
+   Installed apps look every hour. Once there is a key, every release that is marked as the latest needs both `.minisig` files, or the apps find no update.
 
 When `PROTOCOL` in `link/` went up, the order matters: see [protocol.md](protocol.md#changing-a-message).
 

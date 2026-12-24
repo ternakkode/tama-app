@@ -32,6 +32,7 @@ Section
   !insertmacro RemoveProgram
   SetOutPath "$INSTDIR"
   File "/oname=Terbot.exe" "${PROGRAM}"
+  File "licences.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Terbot.lnk" "$INSTDIR\Terbot.exe"
   WriteRegStr HKCU "${ENTRY}" "DisplayName" "Terbot"
@@ -65,6 +66,7 @@ Section "Uninstall"
   MessageBox MB_OK "Some files are still in ${OWN}."
   kept:
   RMDir /r "$INSTDIR\.terbot-update"
+  Delete "$INSTDIR\licences.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Terbot.lnk"
