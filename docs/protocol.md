@@ -1,0 +1,98 @@
+# What the app and Terbot's server say to each other
+
+The app talks to one server, `https://aerarie.com` unless you set `TERBOT_URL`. The server never connects to the app: the app opens each connection. `link/` defines every message of the
+WebSocket connection below, and both sides compile it.
+
+## Connecting a computer
+
+1. The app makes a random `verifier` (43 characters, base64url of 32 bytes) and a random `state`, starts to listen on a free port of `127.0.0.1`, and opens this page in the user's browser:
+   `https://aerarie.com/connect-computer?name=Studio%20Mac&os=macos&challenge=<challenge>&port=49231&state=<state>`.
+   `name` has 1 to 60 characters, `os` is `macos`, `windows` or `linux`, and `challenge` is the base64url SHA-256 of `verifier`, without padding.
+2. The user reads there what will happen, is signed in to Terbot, and presses Connect. The page goes to
+   `http://127.0.0.1:<port>/connected?grant=<grant>&state=<state>`, and to no other address.
+3. The app checks `state` and exchanges the grant and its `verifier` for a token of its own.
+
+The approval can only reach the computer whose browser gave it. So a link that someone else sent cannot connect their computer to the user's account. A grant works once, for 5 minutes.
+
+| Request | What it does |
+|---|---|
+| `POST /v1/computers/claim` | `{ "grant", "verifier" }` for `{ "computer_id", "token" }`. The grant and the verifier are the proof |
+| `GET /v1/computers/self` | With `Authorization: Bearer <token>`: how this computer is listed. The app reads `name` |
+| `DELETE /v1/computers/self` | Removes this computer. The token stops at once |
+| `GET /v1/computers/link` | The WebSocket connection below. `401` means that the computer was removed |
+
+The token works on the last three only.
+
+## The connection
+
+Every message is one JSON object in a text frame of at most 8 MiB, told apart by `type`.
+
+### From the app
+
+| `type` | What it holds |
+|---|---|
+| `hello` | First message: `protocol`, `app_version` and `programs` |
+| `programs` | `programs` again, at each change. For each program: `program` (`claude`, `codex`, `grok`), `state` (`not_installed`, `too_old`, `signed_out`, `ready`), `version`, and `models` with `name`, `label`, `description` and `efforts` |
+| `answer` | The answer to a request, with its number `request` |
+| `turn_event` | A piece of the reply to the prompt with the number `turn` |
+| `turn_ended` | The end of that reply, with its `outcome` |
+| `tool_request` | The program calls a tool of Terbot: `call`, `program`, `session` and the call itself as `body`. The app passes it on unread |
+
+`answer.kind` is `done`, `opened` (`session`), `joined` (`joined`), `shortened` (`context`), `removed` (`left`: the sessions that still have files here) or `failed` (`outcome`).
+
+`event.kind` is one of these:
+
+| `event.kind` | What it holds |
+|---|---|
+| `alive` | Nothing: the program still works |
+| `text`, `thinking` | `text` |
+| `tool_started` | `call_id`, `name`, `owner` (`terbot` or `provider`), `arguments` |
+| `tool_arguments` | `call_id`, `arguments` that came later |
+| `tool_finished` | `call_id`, `name`, `ok` |
+| `refused` | `tool` and the first 500 characters of the `request` that the app refused |
+| `usage` | For each model `new_input`, `reused_input`, `stored_for_reuse` and `output` tokens. Also `cost_usd`, `context` (`used_tokens`, `size_tokens`), and `shortened` |
+
+`outcome.kind` is `finished`, `cancelled`, `usage_limit` (`resets_at`), `sign_in_expired`, `provider_error` (`error`, `detail`), `could_not_start` (`reason`) or `program_ended`. `error` is
+`account`, `model_not_found`, `invalid_request`, `conversation_too_long`, `content_refused`, `unavailable`, `forbidden_tool`, `protocol`, `session_busy` or `other`. `detail` and `reason` are masked and at most 500 characters.
+
+### From the server
+
+| `type` | What it holds |
+|---|---|
+| `welcome` | The answer to `hello` |
+| `refused` | `reason`: `update_app` for a `protocol` that the server does not speak, or `removed`. The app stays off after it |
+| `request` | `request`, `program` and `ask` |
+| `tool_reply` | The result of a `tool_request`: `call`, `status`, `body` |
+
+| `ask.kind` | What it holds |
+|---|---|
+| `open_session` | `resume` (a session's id, or null), `model`, `effort`, `instructions`, and `tools` (`terbot` or `none`) |
+| `prompt` | `turn`, `session`, `text` |
+| `join` | `session` and `text`, for a reply that is being written |
+| `cancel`, `shorten`, `close_session` | `session` |
+| `remove_sessions` | `sessions`, at most 1,000: the app deletes their files |
+
+No message can name a program's file, a folder, a setting or a tool server on the computer.
+
+```json
+{ "type": "request", "request": 7, "program": "claude",
+  "ask": { "kind": "prompt", "turn": 3, "session": "d0ca539d-53be-41d4-ae8f-7c7e9f116a9e", "text": "What moved BTC today?" } }
+{ "type": "answer", "request": 7, "answer": { "kind": "done" } }
+{ "type": "turn_event", "turn": 3, "event": { "kind": "text", "text": "BTC rose 1.8%" } }
+{ "type": "turn_ended", "turn": 3, "outcome": { "kind": "finished" } }
+```
+
+### Limits
+
+- The server pings every 20 seconds. Each side takes 60 seconds of silence as a lost connection, and the app connects again.
+- The server answers 16 tool calls at once. A call may take 65 minutes.
+
+## Changing a message
+
+`PROTOCOL` in `link/src/lib.rs` is the number of this language. The server speaks one number and refuses every other with `update_app`.
+
+- **A new field that may be missing** (`Option`) keeps the number. Older sides leave it out or ignore it.
+- **Everything else raises it by 1**: a new kind of message or word, a field that must be there, a field that goes or changes its meaning. A side that does not know a message drops it, and the other one waits.
+
+The change goes here first. The server then takes the new commit, and is running before the app with the new number is released: an app that was refused does not try again until it is started
+anew. Older apps show "Update the app" from that moment, so release right after it.

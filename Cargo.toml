@@ -1,0 +1,89 @@
+[workspace]
+members = ["link"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+repository = "https://github.com/ternakkode/terbot-app"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[workspace.dependencies]
+jiff = { version = "1.1.1", features = ["serde"] }
+minisign-verify = "0.3.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[package]
+name = "terbot-agent"
+description = "Runs a user's Terbot bots on their own Claude, ChatGPT or Grok account."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+default-run = "terbot-agent"
+
+[[bin]]
+name = "terbot-agent"
+path = "src/main.rs"
+
+[[bin]]
+name = "terbot-tray"
+path = "src/tray/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+auto-launch = "0.6.1"
+axum = "0.8.9"
+base64 = "0.23.1"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+futures-util = "0.3.34"
+getrandom = "0.4.4"
+jiff.workspace = true
+minisign-verify.workspace = true
+process-wrap = { version = "11.1.0", default-features = false, features = ["creation-flags", "job-object", "kill-on-drop", "process-group", "propagate-thread-death", "tokio1"] }
+regex = "1.13.2"
+reqwest = { version = "0.13.5", features = ["json", "socks"] }
+semver = "1.0.28"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11.3"
+terbot-agent-link = { path = "link" }
+tokio = { version = "1.54.2", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "0.29.0", features = ["rustls-tls-native-roots"] }
+tokio-util = { version = "0.7.20", features = ["codec", "join-map", "rt"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+url = { version = "2.5.9", features = ["serde"] }
+uuid = { version = "1.29.3", features = ["serde", "v7"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3.9", default-features = false, features = ["blocking", "tokio"] }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "tokio"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rfd = { version = "0.18.0", default-features = false }
+tray-icon = { version = "0.29.0", default-features = false }
+winit = { version = "0.30.13", default-features = false }
+
+[build-dependencies]
+minisign-verify.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1.34", default-features = false }
+
+[lints]
+workspace = true

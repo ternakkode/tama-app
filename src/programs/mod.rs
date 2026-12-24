@@ -1,0 +1,393 @@
+mod claude;
+mod codex;
+mod driver;
+mod find;
+mod grok;
+mod launch;
+mod process;
+mod rpc;
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use futures_util::future::join_all;
+use regex::Regex;
+use terbot_agent_link::{Model, Outcome, Program, ProgramState, ProgramStatus};
+use tokio::sync::watch;
+use tokio::time::{Instant, timeout};
+
+pub(crate) use driver::{
+    Driver, Opened, Opening, Step, cannot_start, could_not_start, provider_error,
+};
+pub(crate) use launch::Launch;
+pub(crate) use process::{Children, Process, finish};
+
+use crate::folders::{Folders, delete, write_private};
+use crate::mask::{self, mask};
+use crate::tool_server::Pass;
+
+const LOOK_EVERY: Duration = Duration::from_secs(5);
+const CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
+const CHECK_AGAIN: Duration = Duration::from_secs(30);
+const VERSION_LIMIT: Duration = Duration::from_secs(20);
+const ANSWER_LIMIT: Duration = Duration::from_secs(60);
+
+type Version = (u32, u32, u32);
+
+fn oldest_supported(program: Program) -> Version {
+    match program {
+        Program::Claude => (2, 1, 358),
+        Program::Codex => (0, 179, 0),
+        Program::Grok => (1, 0, 116),
+    }
+}
+
+pub(crate) struct Programs {
+    folders: Folders,
+    children: Children,
+    statuses: watch::Sender<Vec<ProgramStatus>>,
+}
+
+#[derive(PartialEq)]
+struct Trace {
+    file: Option<PathBuf>,
+    changed: Option<SystemTime>,
+    signed_in: Option<SystemTime>,
+}
+
+impl Programs {
+    pub(crate) fn new(folders: Folders, children: Children) -> Self {
+        Self {
+            folders,
+            children,
+            statuses: watch::Sender::new(Vec::new()),
+        }
+    }
+
+    pub(crate) fn statuses(&self) -> watch::Receiver<Vec<ProgramStatus>> {
+        self.statuses.subscribe()
+    }
+
+    pub(crate) fn offers(&self, program: Program, model: &str, effort: Option<&str>) -> bool {
+        self.statuses.borrow().iter().any(|status| {
+            status.program == program
+                && status.state == ProgramState::Ready
+                && status.models.iter().any(|offered| {
+                    offered.name == model
+                        && effort
+                            .is_none_or(|effort| offered.efforts.iter().any(|name| name == effort))
+                })
+        })
+    }
+
+    pub(crate) async fn check_all(&self) -> bool {
+        let checks = join_all(Program::ALL.map(|program| self.check_or_keep(program))).await;
+        let all_told = checks.iter().all(|(_, told)| *told);
+        self.statuses.send_if_modified(|known| {
+            let checked = checks.into_iter().map(|(status, _)| status);
+            let statuses: Vec<_> = checked.map(|status| self.unless_refused(status)).collect();
+            let changed = *known != statuses;
+            *known = statuses;
+            changed
+        });
+        all_told
+    }
+
+    pub(crate) async fn keep_checked(&self) {
+        let mut seen = Program::ALL.map(|program| self.trace(program));
+        let mut retry = CHECK_AGAIN;
+        let mut due = Instant::now();
+        loop {
+            let traces = Program::ALL.map(|program| self.trace(program));
+            if due <= Instant::now() {
+                let wait = if self.check_all().await {
+                    retry = CHECK_AGAIN;
+                    CHECK_EVERY
+                } else {
+                    let longer = (retry * 2).min(CHECK_EVERY);
+                    std::mem::replace(&mut retry, longer)
+                };
+                due = Instant::now() + wait;
+            } else {
+                let changed = (Program::ALL.into_iter().zip(seen.iter().zip(&traces)))
+                    .filter(|(_, (old, new))| old != new)
+                    .map(|(program, _)| self.check_one(program));
+                if !join_all(changed).await.into_iter().all(|told| told) {
+                    due = due.min(Instant::now() + CHECK_AGAIN);
+                }
+            }
+            seen = traces;
+            tokio::time::sleep(LOOK_EVERY).await;
+        }
+    }
+
+    pub(crate) fn sign_in_refused(&self, program: Program, model: &str) {
+        tracing::warn!(%program, "the provider refused the sign-in");
+        let mark = self.folders.refusal_mark(program);
+        if let Err(error) = write_private(&mark, model.as_bytes()) {
+            tracing::warn!(
+                error = mask(&format!("{error:#}")),
+                "a refusal is not saved"
+            );
+        }
+        self.statuses.send_if_modified(|known| {
+            let mut ready = known
+                .iter_mut()
+                .filter(|known| known.program == program && known.state == ProgramState::Ready);
+            ready.next().map(sign_out).is_some()
+        });
+    }
+
+    fn unless_refused(&self, mut status: ProgramStatus) -> ProgramStatus {
+        let refused = self.folders.refusal_mark(status.program).exists();
+        if refused && status.state == ProgramState::Ready {
+            sign_out(&mut status);
+        }
+        status
+    }
+
+    async fn check_refusal(&self, program: Program, models: &[Model]) {
+        let mark = self.folders.refusal_mark(program);
+        let Ok(refused) = std::fs::read_to_string(&mark) else {
+            return;
+        };
+        let same = models.iter().find(|model| model.name == refused);
+        let Some(model) = same.or(models.first()) else {
+            return;
+        };
+        let answer = timeout(ANSWER_LIMIT, self.try_sign_in(program, &model.name)).await;
+        let accepted = matches!(
+            answer,
+            Ok(Ok(Outcome::Finished | Outcome::UsageLimit { .. }))
+        );
+        if accepted && let Err(error) = delete(&mark) {
+            tracing::warn!(error = mask(&format!("{error:#}")), "a refusal stays saved");
+        }
+    }
+
+    async fn try_sign_in(&self, program: Program, model: &str) -> Result<Outcome, Outcome> {
+        let opening = Opening {
+            resume: None,
+            model: model.to_owned(),
+            effort: None,
+            instructions: "Answer with one word.".to_owned(),
+        };
+        let Opened {
+            session,
+            mut process,
+            mut driver,
+        } = self.open(program, &opening, None, &self.children).await?;
+        driver.prompt("Hello".to_owned());
+        let outcome = loop {
+            let Some(message) = process.read().await else {
+                break Outcome::ProgramEnded;
+            };
+            let ended = driver
+                .read(message)
+                .into_iter()
+                .find_map(|step| match step {
+                    Step::Ended(outcome) => Some(outcome),
+                    Step::Forbidden(_) => Some(Outcome::ProgramEnded),
+                    _ => None,
+                });
+            if let Some(outcome) = ended {
+                break outcome;
+            }
+        };
+        process.kill().await;
+        let _ = self.remove(program, &[session], &self.children).await;
+        Ok(outcome)
+    }
+
+    async fn check_one(&self, program: Program) -> bool {
+        let (status, told) = self.check_or_keep(program).await;
+        self.statuses.send_if_modified(|known| {
+            let status = self.unless_refused(status);
+            let known = known.iter_mut().find(|known| known.program == program);
+            known.is_some_and(|known| std::mem::replace(known, status.clone()) != status)
+        });
+        told
+    }
+
+    async fn check_or_keep(&self, program: Program) -> (ProgramStatus, bool) {
+        let guess = match self.check(program).await {
+            Ok(status) => return (status, true),
+            Err(guess) => guess,
+        };
+        let known = self.statuses.borrow();
+        let known = known.iter().find(|known| known.program == program);
+        (known.cloned().unwrap_or(guess), false)
+    }
+
+    fn trace(&self, program: Program) -> Trace {
+        let changed = |file: &Path| file.metadata().and_then(|facts| facts.modified()).ok();
+        let file = find::find(program);
+        Trace {
+            changed: file.as_deref().and_then(changed),
+            signed_in: changed(&self.folders.sign_in_mark(program)),
+            file,
+        }
+    }
+
+    async fn check(&self, program: Program) -> Result<ProgramStatus, ProgramStatus> {
+        let mut status = ProgramStatus {
+            program,
+            state: ProgramState::NotInstalled,
+            version: None,
+            models: Vec::new(),
+        };
+        let Ok(launch) = Launch::of(program, &self.folders) else {
+            return Ok(status);
+        };
+        let Some((shown, version)) = version(&launch, &self.children).await else {
+            return Err(status);
+        };
+        status.version = Some(shown);
+        if version < oldest_supported(program) {
+            status.state = ProgramState::TooOld;
+            return Ok(status);
+        }
+        status.state = ProgramState::SignedOut;
+        let models = timeout(ANSWER_LIMIT, async {
+            match program {
+                Program::Claude => claude::models(&launch, &self.children).await,
+                Program::Codex => codex::models(&launch, &self.children).await,
+                Program::Grok => grok::models(&launch, &self.children).await,
+            }
+        });
+        match models.await {
+            Ok(Ok(Some(models))) => {
+                status.state = ProgramState::Ready;
+                status.models = models.into_iter().filter(is_plain).collect();
+                self.check_refusal(program, &status.models).await;
+                Ok(status)
+            }
+            Ok(Ok(None)) => Ok(status),
+            Ok(Err(outcome)) => {
+                tracing::warn!(%program, outcome = ?crate::mask::outcome(outcome), "cannot check a program");
+                Err(status)
+            }
+            Err(_) => {
+                tracing::warn!(%program, "a program did not answer a check");
+                Err(status)
+            }
+        }
+    }
+
+    pub(crate) async fn open(
+        &self,
+        program: Program,
+        opening: &Opening,
+        tools: Option<&Pass>,
+        children: &Children,
+    ) -> Result<Opened, Outcome> {
+        let launch = self.launch_checked(program)?;
+        let opened = timeout(ANSWER_LIMIT, async {
+            match program {
+                Program::Claude => claude::open(&launch, opening, tools, children).await,
+                Program::Codex => codex::open(&launch, opening, tools, children).await,
+                Program::Grok => grok::open(&launch, opening, tools, children).await,
+            }
+        });
+        opened
+            .await
+            .unwrap_or_else(|_| Err(could_not_start("the program did not answer")))
+    }
+
+    pub(crate) async fn remove(
+        &self,
+        program: Program,
+        sessions: &[String],
+        children: &Children,
+    ) -> Vec<String> {
+        let left = self
+            .try_remove(program, sessions, children)
+            .await
+            .unwrap_or_else(|outcome| {
+                let all = sessions.iter();
+                all.map(|session| (session.clone(), outcome.clone()))
+                    .collect()
+            });
+        if let Some((_, outcome)) = left.first() {
+            let outcome = mask::outcome(outcome.clone());
+            tracing::warn!(%program, left = left.len(), ?outcome, "the files of removed sessions stay");
+        }
+        left.into_iter().map(|(session, _)| session).collect()
+    }
+
+    async fn try_remove(
+        &self,
+        program: Program,
+        sessions: &[String],
+        children: &Children,
+    ) -> Result<Vec<(String, Outcome)>, Outcome> {
+        let folders = self.folders.program(program).map_err(cannot_start)?;
+        let remove = match program {
+            Program::Claude => claude::remove,
+            Program::Grok => grok::remove,
+            Program::Codex => {
+                if !folders.settings.join("sessions").exists() {
+                    return Ok(Vec::new());
+                }
+                let launch = self.launch_checked(program)?;
+                return codex::remove(&launch, sessions, children).await;
+            }
+        };
+        let failed = |session: &String| {
+            let error = remove(&folders.settings, session).err()?;
+            Some((session.clone(), cannot_start(error)))
+        };
+        let left = sessions.iter().filter_map(failed).collect();
+        if program == Program::Grok
+            && let Err(error) = grok::remove_shared(&folders.settings)
+        {
+            tracing::warn!(
+                error = mask(&format!("{error:#}")),
+                "Grok's shared files stay"
+            );
+        }
+        Ok(left)
+    }
+
+    fn launch_checked(&self, program: Program) -> Result<Launch, Outcome> {
+        Launch::of(program, &self.folders).map_err(cannot_start)
+    }
+}
+
+fn sign_out(status: &mut ProgramStatus) {
+    status.state = ProgramState::SignedOut;
+    status.models.clear();
+}
+
+async fn version(launch: &Launch, children: &Children) -> Option<(String, Version)> {
+    let mut command = launch.command();
+    command.arg("--version");
+    let printed = timeout(VERSION_LIMIT, process::printed(command, children)).await;
+    let found = printed.ok().flatten().and_then(|text| parse_version(&text));
+    if found.is_none() {
+        tracing::warn!(
+            file = mask(&launch.file.to_string_lossy()),
+            "a program does not tell its version"
+        );
+    }
+    found
+}
+
+fn parse_version(text: &str) -> Option<(String, Version)> {
+    let numbers = Regex::new(r"(\d{1,6})\.(\d{1,6})\.(\d{1,6})").ok()?;
+    let found = numbers.captures(text)?;
+    let number = |index: usize| found[index].parse().ok();
+    Some((found[0].to_owned(), (number(1)?, number(2)?, number(3)?)))
+}
+
+fn is_plain(model: &Model) -> bool {
+    let plain = |text: &str| {
+        text.len() <= 128
+            && text.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && text.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric()
+                    || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/' | b'[' | b']')
+            })
+    };
+    plain(&model.name) && model.efforts.iter().all(|effort| plain(effort))
+}

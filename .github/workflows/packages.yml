@@ -1,0 +1,128 @@
+name: packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  TERBOT_UPDATES_KEY: ""
+
+jobs:
+  macos:
+    runs-on: macos-15
+    environment: release
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Take the certificate
+        env:
+          CERTIFICATE: ${{ secrets.TERBOT_APPLE_CERTIFICATE }}
+          PASSWORD: ${{ secrets.TERBOT_APPLE_CERTIFICATE_PASSWORD }}
+        if: env.CERTIFICATE != ''
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          base64 -d <<<"$CERTIFICATE" >"$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity=$(security find-identity -v -p codesigning "$keychain" | awk 'NR == 1 { print $2 }')
+          echo "TERBOT_APPLE_IDENTITY=$identity" >>"$GITHUB_ENV"
+      - name: Take the sign-in for Apple's check
+        env:
+          KEY: ${{ secrets.TERBOT_APPLE_KEY }}
+          KEY_ID: ${{ secrets.TERBOT_APPLE_KEY_ID }}
+          ISSUER: ${{ secrets.TERBOT_APPLE_KEY_ISSUER }}
+        if: env.KEY != ''
+        run: |
+          printf '%s' "$KEY" >"$RUNNER_TEMP/key.p8"
+          xcrun notarytool store-credentials terbot --key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER"
+          echo "TERBOT_APPLE_PROFILE=terbot" >>"$GITHUB_ENV"
+      - name: Build
+        run: package/macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos
+          path: target/package/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-pc-windows-msvc
+      - name: Build
+        run: package/windows.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows
+          path: target/package/
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Build
+        run: package/linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux
+          path: target/package/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Check the names and the key for updates
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd packages
+          ls "Terbot-$version.dmg" "Terbot-$version.tar.gz" "Terbot-Setup-$version.exe" "Terbot-$version.exe" "terbot_${version}_amd64.deb"
+          [ -n "$TERBOT_UPDATES_KEY" ] || { echo "TERBOT_UPDATES_KEY is empty: this app could never update itself"; exit 1; }
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: packages/*
+      - name: Make a draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" packages/* --draft --verify-tag --title "Terbot ${GITHUB_REF_NAME#v}" --notes "Built from $GITHUB_SHA. How to check a file is in the README."

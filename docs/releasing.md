@@ -1,0 +1,106 @@
+# Releasing
+
+GitHub builds the packages from a tag and makes a draft. A maintainer checks the files, signs the updates on their own computer, and publishes the draft. No release exists yet.
+
+| System | Script | Result |
+|---|---|---|
+| macOS | `package/macos.sh` | `Terbot-<version>.dmg` for users and `Terbot-<version>.tar.gz` for updates, both for Apple and Intel chips |
+| Windows | `package/windows.ps1` | `Terbot-Setup-<version>.exe` for users and `Terbot-<version>.exe` for updates, for x64. The installer needs no administrator |
+| Debian, Ubuntu | `package/linux.sh` | `terbot_<version>_<architecture>.deb`. It installs only where the C library is as new as the builder needs, so the workflow takes Ubuntu 22.04, the oldest that GitHub offers |
+
+Each script also runs by itself on its own system and writes to `target/package/`. On macOS and Windows the app updates itself. On Linux users install the next `.deb`.
+
+## Once, before the first release
+
+1. **Make the key for updates** on your own computer, with [minisign](https://jedisct1.github.io/minisign/) 2:
+
+   ```sh
+   minisign -G -p terbot-updates.pub -s terbot-updates.key
+   ```
+
+   Give it a password, and keep a copy of both offline. **The secret key never goes to GitHub or to a server.** Whoever has it and its password can run code on every
+   user's computer. When it is lost, no installed app can be updated, and every user has to install the next one by hand.
+2. **Write the public key**, the second line of `terbot-updates.pub`, into `TERBOT_UPDATES_KEY` in `.github/workflows/packages.yml` and into the README, and commit both. It stands in the
+   repository and not in a setting of GitHub, so that everyone sees when it changes. The workflow makes no release without it.
+3. **Set up the repository** on GitHub, under Settings:
+   - General, Releases: turn on release immutability. A published file can then never be changed.
+   - Rules: only maintainers may make, move or delete tags `v*`, and nobody pushes to `main` by force.
+   - Environments: make `release`, let only `main` and tags `v*` use it, and ask for a maintainer's approval.
+   - Actions: allow only actions of GitHub, named by a full commit.
+   - Advanced Security: turn on private vulnerability reporting. [SECURITY.md](../SECURITY.md) sends people there.
+4. **For macOS, save these secrets in the environment `release`**, not in the repository. Without the first two the script says `NOT SIGNED`, and without the other three `NOT CHECKED BY APPLE`.
+
+   | Secret | What it holds |
+   |---|---|
+   | `TERBOT_APPLE_CERTIFICATE` | The "Developer ID Application" certificate with its key, a `.p12` file in base64 |
+   | `TERBOT_APPLE_CERTIFICATE_PASSWORD` | The password of that file |
+   | `TERBOT_APPLE_KEY` | The text of an App Store Connect API key, a `.p8` file, for Apple's check |
+   | `TERBOT_APPLE_KEY_ID`, `TERBOT_APPLE_KEY_ISSUER` | The key's id and its issuer |
+
+5. **Decide how Windows files are signed.** The workflow does not do it. To sign a file afterwards changes it, and GitHub's attestation no longer fits, so it has to happen in the workflow, with a
+   signing service. Until then Windows warns users who start the installer.
+6. **Add the licences of the libraries to the packages.** Most of them ask that their text comes along, and the scripts do not add it yet. All of them fit Apache 2.0. `option-ext` (MPL 2.0) also asks that
+   users are told where its code is.
+
+## Each release
+
+1. Raise `version` in `Cargo.toml`, run `cargo update --workspace`, and commit both files. The app only takes a higher version.
+2. **Read all that changed since the last tag**, also in `Cargo.lock`. Your signature says that you did.
+3. Tag that commit and push the tag:
+
+   ```sh
+   git tag v<version> && git push origin v<version>
+   ```
+
+   The workflow `packages` builds all three systems and makes a draft with GitHub's attestation. Look in its output for lines in capitals: `NOT SIGNED` and `NOT CHECKED BY APPLE` say what was left out.
+4. Download the files and check that they come from that commit:
+
+   ```sh
+   gh release download v<version> --repo ternakkode/terbot-app
+   for file in Terbot-* terbot_*; do
+     gh attestation verify "$file" --repo ternakkode/terbot-app --signer-workflow ternakkode/terbot-app/.github/workflows/packages.yml --source-ref refs/tags/v<version> --source-digest <commit>
+   done
+   ```
+5. Install them on a real Mac, a real Windows PC and Linux, and look that they start and connect.
+6. Sign the two files for updates. It asks for the key's password:
+
+   ```sh
+   export TERBOT_UPDATES_KEY_FILE=<path>/terbot-updates.key TERBOT_UPDATES_KEY=<the public key>
+   package/sign-update.sh Terbot-<version>.tar.gz
+   package/sign-update.sh Terbot-<version>.exe
+   ```
+
+   This writes `macos.minisig` and `windows.minisig` beside them, with the system and the version inside the signature.
+7. Add both to the draft, and only then publish it as the latest release:
+
+   ```sh
+   gh release upload v<version> macos.minisig windows.minisig --repo ternakkode/terbot-app
+   gh release edit v<version> --draft=false --latest --repo ternakkode/terbot-app
+   ```
+
+   Installed apps look every hour. Every release that is marked as the latest needs both `.minisig` files, or the apps find no update.
+
+When `PROTOCOL` in `link/` went up, the order matters: see [protocol.md](protocol.md#changing-a-message).
+
+## A bad release
+
+Mark the one before it as the latest. Apps that do not have the bad one yet then stay as they are:
+
+```sh
+gh release edit v<the version before> --latest --repo ternakkode/terbot-app
+```
+
+An app that already has it never goes back by itself. Release a higher version.
+
+## Settings
+
+An empty one counts as not set.
+
+| Setting | Read by | What it does |
+|---|---|---|
+| `TERBOT_URL` | The app | Another server than `https://aerarie.com`. It must be `https`, or this computer |
+| `TERBOT_UPDATES_KEY` | The build, `sign-update.sh` | The public key that every update must be signed with. It is built into the app. Without it the app never looks for updates |
+| `TERBOT_UPDATES_KEY_FILE` | `sign-update.sh` | The file with the secret key |
+| `TERBOT_APPLE_IDENTITY` | `macos.sh` | The name of the "Developer ID Application" certificate in the keychain |
+| `TERBOT_APPLE_PROFILE` | `macos.sh` | The keychain name under which `notarytool store-credentials` saved the sign-in for Apple's check |
+| `TERBOT_SIGNTOOL_ARGUMENTS` | `windows.ps1` | How `signtool sign` finds the certificate, such as `/sha1 <thumbprint> /tr <timestamp server> /td SHA256`. Never a password |
