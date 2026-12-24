@@ -11,9 +11,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $version = ((cargo pkgid -p terbot-agent) -split "[#@]")[-1]
 $packages = (New-Item -ItemType Directory -Force "$target/package").FullName
-$program = "$packages/Terbot-$version.exe"
-$setup = "$packages/Terbot-Setup-$version.exe"
-Copy-Item "$target/$system/release/terbot-tray.exe" $program
+$program = "$packages\Terbot-$version.exe"
+$setup = "$packages\Terbot-Setup-$version.exe"
+Copy-Item "$target\$system\release\terbot-tray.exe" $program
 
 function Protect-File($file) {
     if (-not $env:TERBOT_SIGNTOOL_ARGUMENTS) { return }
