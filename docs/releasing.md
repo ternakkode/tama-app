@@ -59,12 +59,12 @@ The packages carry `package/licences.txt`, because most libraries ask that their
    git tag v<version> && git push origin v<version>
    ```
 
-   The workflow `packages` builds all three systems and makes a draft with GitHub's attestation. Look in its output for lines in capitals: `NOT SIGNED` and `NOT CHECKED BY APPLE` say what was left out.
+   The workflow `packages` builds all three systems and makes a draft with GitHub's attestation. The files for users lose the version in their names there (`Terbot.dmg`, `Terbot-Setup.exe`, `terbot.deb`), because Terbot's website leads straight to them. Look in its output for lines in capitals: `NOT SIGNED` and `NOT CHECKED BY APPLE` say what was left out.
 4. Download the files and check that they come from that commit:
 
    ```sh
    gh release download v<version> --repo ternakkode/terbot-app
-   for file in Terbot-* terbot_*; do
+   for file in Terbot* terbot*; do
      gh attestation verify "$file" --repo ternakkode/terbot-app --signer-workflow ternakkode/terbot-app/.github/workflows/packages.yml --source-ref refs/tags/v<version> --source-digest <commit>
    done
    ```

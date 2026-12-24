@@ -115,11 +115,14 @@ jobs:
         with:
           path: packages
           merge-multiple: true
-      - name: Check the names
+      - name: Give the files for users names that stay the same
         run: |
           version="${GITHUB_REF_NAME#v}"
           cd packages
-          ls "Terbot-$version.dmg" "Terbot-$version.tar.gz" "Terbot-Setup-$version.exe" "Terbot-$version.exe" "terbot_${version}_amd64.deb"
+          mv "Terbot-$version.dmg" Terbot.dmg
+          mv "Terbot-Setup-$version.exe" Terbot-Setup.exe
+          mv "terbot_${version}_amd64.deb" terbot.deb
+          ls "Terbot-$version.tar.gz" "Terbot-$version.exe"
           [ -n "$TERBOT_UPDATES_KEY" ] || echo "NO UPDATES: TERBOT_UPDATES_KEY is empty"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
