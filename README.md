@@ -7,7 +7,7 @@ app is off, those bots wait.
 **It is not released yet.** There is nothing to download, and nobody has tried it on a real Mac or Windows PC. Until then you
 can read the code and build it.
 
-Terbot makes this app. Anthropic, OpenAI and xAI did not make it and do not endorse it. Claude, ChatGPT, Codex and Grok are their names.
+Terbot makes this app. Anthropic, OpenAI and SpaceXSI (x.ai) did not make it and do not endorse it. Claude, ChatGPT, Codex and Grok are their names.
 
 ## What is sent to Terbot
 
@@ -33,13 +33,13 @@ your time zone.
 
 ## What is not sent to Terbot
 
-- **Your sign-in.** You sign in on the page of Anthropic, OpenAI or xAI, with their own program. The app does not open the files in which
+- **Your sign-in.** You sign in on the page of Anthropic, OpenAI or SpaceXSI, with their own program. The app does not open the files in which
   these programs keep it, and no message to Terbot has a place for it.
 - **Your files.** The app has no message for them either, and the bots are kept from them as below.
 - **Statistics about you.** The app collects none. Claude Code, Codex and Grok send their own to their makers.
 
 Your bots, chats and memory are on Terbot's server, not on your computer. Each conversation goes from there through this app to
-Anthropic, OpenAI or xAI, because their model answers it.
+Anthropic, OpenAI or SpaceXSI, because their model answers it. Their terms apply to it, and the settings of your account with them say whether they may train their models on it.
 
 ## What stays on your computer
 
@@ -63,7 +63,7 @@ the app deletes its text here the next time that it is connected. For Codex it c
 A bot reads text that strangers wrote, so a stranger may trick it. That is why a bot gets nothing on your computer:
 
 1. **The app starts each program without its tools for files, commands and web pages.** What is left are Terbot's tools, which work on Terbot's
-   server, the web search that Anthropic, OpenAI or xAI runs itself, aids that touch nothing, such as a to-do list, and helpers of the bot with the same limits.
+   server, the web search that Anthropic, OpenAI or SpaceXSI runs itself, aids that touch nothing, such as a to-do list, and helpers of the bot with the same limits.
 2. **The app reads every tool call.** It refuses each request for a permission, except to start such a helper, and ends the program at the first tool that is not allowed.
 3. **Terbot's server cannot ask for more.** Its messages hold a model, a conversation and text. None can name a program, a file, a
    folder or a setting. [All messages](docs/protocol.md) are listed.
@@ -110,7 +110,7 @@ gh attestation verify <file> --repo ternakkode/terbot-app --signer-workflow tern
 3. Delete the app. On Windows, uninstall Terbot in Settings, and say yes when it asks about the connection and the sign-ins. On Debian and Ubuntu, run `sudo apt remove terbot`.
 4. Delete the folder from the table above. This removes the sign-ins and the text of conversations. Disconnecting alone does not.
 
-To be sure that a sign-in is over, for example of a computer that you lost, also end it in your account at Anthropic, OpenAI or xAI.
+To be sure that a sign-in is over, for example of a computer that you lost, also end it in your account at Anthropic, OpenAI or SpaceXSI.
 
 ## Report a problem
 
