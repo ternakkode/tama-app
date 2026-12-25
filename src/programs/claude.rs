@@ -3,7 +3,7 @@ use std::path::Path;
 
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
-use terbot_agent_link::{ErrorKind, Model, ModelUsage, Outcome, ToolOwner};
+use tama_agent_link::{ErrorKind, Model, ModelUsage, Outcome, ToolOwner};
 use uuid::Uuid;
 
 use super::driver::{
@@ -16,8 +16,8 @@ use super::process::{Children, Input, Process};
 use crate::folders::{delete, folders_in, write_private};
 use crate::tool_server::{Pass, REPLY_LIMIT};
 
-const ADDRESS_VARIABLE: &str = "TERBOT_TOOLS_ADDRESS";
-const TOKEN_VARIABLE: &str = "TERBOT_TOOLS_TOKEN";
+const ADDRESS_VARIABLE: &str = "TAMA_TOOLS_ADDRESS";
+const TOKEN_VARIABLE: &str = "TAMA_TOOLS_TOKEN";
 const WEB_SEARCH: &str = "WebSearch";
 const SUB_AGENT_TOOLS: [&str; 2] = ["Agent", "Task"];
 const SUB_AGENT_INPUT: [&str; 5] = ["description", "prompt", "subagent_type", "model", "effort"];
@@ -328,7 +328,7 @@ impl Claude {
             .and_then(|rest| rest.strip_prefix(TOOL_SERVER))
             .and_then(|rest| rest.strip_prefix("__"));
         match ours {
-            Some(name) if self.has_tools => Ok((name.to_owned(), ToolOwner::Terbot)),
+            Some(name) if self.has_tools => Ok((name.to_owned(), ToolOwner::Tama)),
             None if self.has_tools && raw == WEB_SEARCH => {
                 Ok((snake_case(raw), ToolOwner::Provider))
             }

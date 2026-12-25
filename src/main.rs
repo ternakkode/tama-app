@@ -1,26 +1,26 @@
 use anyhow::{Context as _, bail};
 use clap::builder::{PossibleValuesParser, TypedValueParser as _};
 use clap::{Parser, Subcommand};
-use terbot_agent::{
+use tama_agent::{
     Agent, DEFAULT_SERVER, Link, Program, ProgramState, ProgramStatus, Refused, asked_to_stop,
     checked_address, default_root, log_to_stderr,
 };
 use url::Url;
 
-const ABOUT: &str = "Runs your Terbot bots on your own Claude, ChatGPT or Grok account.";
+const ABOUT: &str = "Runs your Tama bots on your own Claude, ChatGPT or Grok account.";
 
 const AFTER_HELP: &str = "\
 How to begin:
-  terbot-agent sign-in claude    Sign in to your own account (or codex, or grok)
-  terbot-agent connect           Approve this computer in your browser
-  terbot-agent run               Stay connected; your bots wait while this is off
+  tama-agent sign-in claude    Sign in to your own account (or codex, or grok)
+  tama-agent connect           Approve this computer in your browser
+  tama-agent run               Stay connected; your bots wait while this is off
 
 Your sign-in stays on this computer. The programs get no commands, no files and
 no web pages of this computer: they answer, search the web at their provider and
-use Terbot's tools.";
+use Tama's tools.";
 
 #[derive(Debug, Parser)]
-#[command(name = "terbot-agent", version, about = ABOUT, after_help = AFTER_HELP)]
+#[command(name = "tama-agent", version, about = ABOUT, after_help = AFTER_HELP)]
 struct Arguments {
     #[command(subcommand)]
     command: Command,
@@ -28,9 +28,9 @@ struct Arguments {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    #[command(about = "Connect this computer to your Terbot account")]
+    #[command(about = "Connect this computer to your Tama account")]
     Connect {
-        #[arg(long, env = "TERBOT_URL", default_value = DEFAULT_SERVER, value_parser = checked_address)]
+        #[arg(long, env = "TAMA_URL", default_value = DEFAULT_SERVER, value_parser = checked_address)]
         server: Url,
     },
     #[command(about = "Sign in to your own account in one of the programs")]
@@ -42,7 +42,7 @@ enum Command {
     Run,
     #[command(about = "Show the connection and the programs")]
     Status,
-    #[command(about = "Remove this computer from your Terbot account")]
+    #[command(about = "Remove this computer from your Tama account")]
     Disconnect,
 }
 
@@ -60,7 +60,7 @@ async fn main() -> anyhow::Result<()> {
                 connected = agent.connect(&server, show) => connected?,
                 () = asked_to_stop() => bail!("this computer is not connected"),
             }
-            println!("This computer is connected. Now start: terbot-agent run");
+            println!("This computer is connected. Now start: tama-agent run");
         }
         Command::SignIn { program } => {
             agent.sign_in(program).await?;
@@ -84,7 +84,7 @@ fn named(name: String) -> Result<Program, &'static str> {
 
 async fn run(agent: &Agent) -> anyhow::Result<()> {
     if agent.server().is_none() {
-        bail!("this computer is not connected: run `terbot-agent connect`");
+        bail!("this computer is not connected: run `tama-agent connect`");
     }
     let running = agent
         .start()?
@@ -101,7 +101,7 @@ async fn run(agent: &Agent) -> anyhow::Result<()> {
         None => Ok(()),
         Some(Refused::UpdateApp) => bail!("this app is too old: update it"),
         Some(Refused::Removed) => {
-            bail!("this computer was removed from the account: run `terbot-agent connect`")
+            bail!("this computer was removed from the account: run `tama-agent connect`")
         }
     }
 }
@@ -126,7 +126,7 @@ async fn status(agent: &Agent) -> anyhow::Result<()> {
     match (&status.server, &status.computer) {
         (Some(server), Some(name)) => println!("Connected to {server} as {name}"),
         (Some(server), None) => println!("Removed from the account at {server}: connect again"),
-        (None, _) => println!("Not connected: run `terbot-agent connect`"),
+        (None, _) => println!("Not connected: run `tama-agent connect`"),
     }
     println!("Running: {}", if status.running { "yes" } else { "no" });
     for program in &status.programs {
@@ -142,7 +142,7 @@ fn program_line(status: &ProgramStatus) -> String {
         ProgramState::NotInstalled => format!("{program}: not installed"),
         ProgramState::TooOld => format!("{program} {version}: too old, update it"),
         ProgramState::SignedOut => {
-            format!("{program} {version}: signed out, run `terbot-agent sign-in {program}`")
+            format!("{program} {version}: signed out, run `tama-agent sign-in {program}`")
         }
         ProgramState::Ready => {
             format!("{program} {version}: ready, {} models", status.models.len())

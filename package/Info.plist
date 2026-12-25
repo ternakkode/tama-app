@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>com.aerarie.terbot</string>
+  <string>xyz.usetama.app</string>
   <key>CFBundleName</key>
-  <string>Terbot</string>
+  <string>Tama</string>
   <key>CFBundleExecutable</key>
-  <string>terbot-tray</string>
+  <string>tama-tray</string>
   <key>CFBundleIconFile</key>
-  <string>terbot</string>
+  <string>tama</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

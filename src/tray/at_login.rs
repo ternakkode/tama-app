@@ -29,11 +29,11 @@ fn entry() -> anyhow::Result<AutoLaunch> {
     let file = env::current_exe()?;
     let file = file.to_str().context("the app's folder has an odd name")?;
     Ok(AutoLaunchBuilder::new()
-        .set_app_name("Terbot")
+        .set_app_name("Tama")
         .set_app_path(file)
         .set_args(&["--at-login"])
         .set_macos_launch_mode(MacOSLaunchMode::LaunchAgent)
-        .set_bundle_identifiers(&["com.aerarie.terbot"])
+        .set_bundle_identifiers(&["xyz.usetama.app"])
         .set_windows_enable_mode(WindowsEnableMode::CurrentUser)
         .build()?)
 }

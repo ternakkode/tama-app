@@ -122,8 +122,8 @@ impl Tray {
         let icon = icon();
         let icon = Icon::from_rgba(icon.rgba, icon.pixels, icon.pixels)?;
         let tray = TrayIconBuilder::new()
-            .with_id("terbot")
-            .with_tooltip("Terbot")
+            .with_id("tama")
+            .with_tooltip("Tama")
             .with_menu(Box::new(native.clone()));
         #[cfg(target_os = "macos")]
         let tray = tray.with_icon_templated(icon);

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use terbot_agent_link::Outcome;
+use tama_agent_link::Outcome;
 use tokio::time::timeout;
 
 use super::driver::could_not_start;

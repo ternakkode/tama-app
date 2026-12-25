@@ -26,14 +26,12 @@ font-weight:500;text-align:center;text-decoration:none}\
 a:hover{background:#d6d6d6}\
 a:focus-visible{outline:2px solid #ededed;outline-offset:2px}";
 
-const MARK: &str = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\
-<rect width=\"32\" height=\"32\" rx=\"8\" fill=\"#232323\"/>\
-<path fill=\"#ededed\" d=\"M7 8h18v4.5h-6.75V25h-4.5V12.5H7z\"/></svg>";
+const MARK: &str = include_str!("../package/tama.svg");
 
 pub(crate) fn connected(computers: &Url) -> String {
     let steps = format!(
         "<ol>\
-         <li>1. Sign in, if needed<small>From the T icon in the {ICON_PLACE}.</small></li>\
+         <li>1. Sign in, if needed<small>From the Tama icon in the {ICON_PLACE}.</small></li>\
          <li>2. Choose a model<small>In your bot's settings, under &ldquo;On your computer&rdquo;.</small></li>\
          </ol>"
     );
@@ -42,7 +40,7 @@ pub(crate) fn connected(computers: &Url) -> String {
 }
 
 pub(crate) fn not_connected(computers: &Url) -> String {
-    let text = "<p>Connect again from the Terbot app.</p>";
+    let text = "<p>Connect again from the Tama app.</p>";
     let link = link(computers, OPEN_COMPUTERS);
     page(
         "This computer is not connected",
@@ -56,7 +54,7 @@ pub(crate) fn forwarding(approval: &Url) -> String {
         "<meta http-equiv=\"refresh\" content=\"0;url={}\">",
         escaped(approval)
     );
-    page("Opening Terbot", &refresh, &link(approval, "Continue"))
+    page("Opening Tama", &refresh, &link(approval, "Continue"))
 }
 
 fn page(title: &str, head: &str, body: &str) -> String {

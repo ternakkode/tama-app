@@ -12,19 +12,15 @@ use std::process::ExitCode;
 use std::sync::mpsc;
 
 use clap::Parser;
-use terbot_agent::{Agent, DEFAULT_SERVER, checked_address, default_root, log_to_stderr};
+use tama_agent::{Agent, DEFAULT_SERVER, checked_address, default_root, log_to_stderr};
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::unbounded_channel;
 use url::Url;
 
 #[derive(Debug, Parser)]
-#[command(
-    name = "terbot-tray",
-    version,
-    about = "The Terbot app for your computer."
-)]
+#[command(name = "tama-tray", version, about = "The Tama app for your computer.")]
 struct Arguments {
-    #[arg(long, env = "TERBOT_URL", default_value = DEFAULT_SERVER, value_parser = checked_address)]
+    #[arg(long, env = "TAMA_URL", default_value = DEFAULT_SERVER, value_parser = checked_address)]
     server: Url,
     #[arg(long, help = "Do not open a page: the computer started the app")]
     at_login: bool,
@@ -36,7 +32,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!("the app cannot run: {error:#}");
-            message::show("Terbot cannot run on this computer.");
+            message::show("Tama cannot run on this computer.");
             ExitCode::FAILURE
         }
     }
@@ -44,14 +40,14 @@ fn main() -> ExitCode {
 
 fn start(arguments: Arguments) -> anyhow::Result<()> {
     if update::is_misplaced() {
-        message::show("Move Terbot to your Applications folder and open it there.");
+        message::show("Move Tama to your Applications folder and open it there.");
         return Ok(());
     }
     let agent = Agent::new(default_root()?)?;
     let Some(running) = agent.start()? else {
         message::show(&format!(
-            "Terbot already runs. Look for its icon in the {}.",
-            terbot_agent::ICON_PLACE
+            "Tama already runs. Look for its icon in the {}.",
+            tama_agent::ICON_PLACE
         ));
         return Ok(());
     };
@@ -77,7 +73,7 @@ fn start(arguments: Arguments) -> anyhow::Result<()> {
         && let Err(error) = update::open(&app)
     {
         tracing::error!(%error, "the new app cannot be started");
-        message::show("Terbot is updated. Open it again.");
+        message::show("Tama is updated. Open it again.");
     }
     Ok(())
 }

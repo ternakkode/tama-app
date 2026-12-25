@@ -3,7 +3,7 @@ use std::fmt;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 pub const REMOVED_AT_ONCE_MAX: usize = 1000;
 pub const PING_EVERY_SECONDS: u64 = 20;
@@ -174,7 +174,7 @@ pub enum Ask {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tools {
-    Terbot,
+    Tama,
     None,
 }
 
@@ -226,7 +226,7 @@ pub enum Event {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ToolOwner {
-    Terbot,
+    Tama,
     Provider,
 }
 

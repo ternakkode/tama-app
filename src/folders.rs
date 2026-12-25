@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, bail};
 use serde::{Deserialize, Serialize};
-use terbot_agent_link::Program;
+use tama_agent_link::Program;
 use url::Url;
 use uuid::Uuid;
 
@@ -34,13 +34,13 @@ pub(crate) struct ProgramFolders {
 
 pub fn default_root() -> anyhow::Result<PathBuf> {
     let root = if cfg!(windows) {
-        named_folder("LOCALAPPDATA").map(|folder| folder.join("Terbot Agent"))
+        named_folder("LOCALAPPDATA").map(|folder| folder.join("Tama Agent"))
     } else if cfg!(target_os = "macos") {
-        named_folder("HOME").map(|home| home.join("Library/Application Support/Terbot Agent"))
+        named_folder("HOME").map(|home| home.join("Library/Application Support/Tama Agent"))
     } else {
         named_folder("XDG_DATA_HOME")
             .or_else(|| named_folder("HOME").map(|home| home.join(".local/share")))
-            .map(|folder| folder.join("terbot-agent"))
+            .map(|folder| folder.join("tama-agent"))
     };
     root.context("cannot tell where this user's folders are")
 }
@@ -137,7 +137,7 @@ impl Folders {
     }
 
     pub(crate) fn approval_files(&self) -> Vec<PathBuf> {
-        let name = format!("terbot-connect-{}.html", Uuid::now_v7());
+        let name = format!("tama-connect-{}.html", Uuid::now_v7());
         let home = named_folder("HOME").filter(|_| cfg!(target_os = "linux"));
         home.iter()
             .chain([&self.root])

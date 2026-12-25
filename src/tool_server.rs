@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use serde_json::Value;
-use terbot_agent_link::{FromComputer, Program, TOOL_CALLS_AT_ONCE_MAX, TOOL_REPLY_SECONDS};
+use tama_agent_link::{FromComputer, Program, TOOL_CALLS_AT_ONCE_MAX, TOOL_REPLY_SECONDS};
 use tokio::net::TcpListener;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot, watch};
 use tokio::time::timeout;

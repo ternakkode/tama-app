@@ -1,13 +1,13 @@
 # AGENTS.md
 
-This app runs on a user's own computer. It starts the user's installed Claude Code, Codex or Grok and connects it to Terbot's server.
+This app runs on a user's own computer. It starts the user's installed Claude Code, Codex or Grok and connects it to Tama's server.
 
 | Path | What it is |
 |---|---|
-| `src/` | The library (`Agent` in `src/agent.rs`) and the commands, `terbot-agent` |
+| `src/` | The library (`Agent` in `src/agent.rs`) and the commands, `tama-agent` |
 | `src/programs/` | How each program is started and read |
-| `src/tray/` | The app with an icon and a menu, `terbot-tray` |
-| `link/` | `terbot-agent-link`: the messages and limits that Terbot's server shares with the app |
+| `src/tray/` | The app with an icon and a menu, `tama-tray` |
+| `link/` | `tama-agent-link`: the messages and limits that Tama's server shares with the app |
 | `package/` | The scripts that make the installers |
 | `docs/` | [design](docs/design.md), [messages](docs/protocol.md), [releasing](docs/releasing.md) |
 
@@ -23,7 +23,7 @@ This app runs on a user's own computer. It starts the user's installed Claude Co
 - **Keep the text `the session is not open`** and its error `invalid_request`: the server opens the session again when it sees them.
 - **The tray holds no rule.** `src/tray/menu.rs` turns the state into rows, `app.rs` acts on a press, and the other files deal with the system.
 - **An update is trusted only by its signature**, over the file and the comment with the system and the version. Nothing is unpacked or started before that check in
-  `src/tray/update.rs`. The name `Terbot-<version>` and the comment are the same in `package/sign-update.sh`.
+  `src/tray/update.rs`. The name `Tama-<version>` and the comment are the same in `package/sign-update.sh`.
 - **A rule that the server shares lives in `link/`, once.** Change a message as [docs/protocol.md](docs/protocol.md#changing-a-message) says.
 - **When you change what is sent or kept, change the README with it.** Every sentence there has to be true.
 - **Nothing may need GTK or another system library on Linux.**
@@ -41,7 +41,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 The app must also compile for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
 
-To try the app, set `HOME`, `XDG_DATA_HOME` and `TERBOT_URL` to scratch values and start it with `dbus-run-session` on Linux: it writes an entry for the login, and holds the lock of your own app.
+To try the app, set `HOME`, `XDG_DATA_HOME` and `TAMA_URL` to scratch values and start it with `dbus-run-session` on Linux: it writes an entry for the login, and holds the lock of your own app.
 
 After a change to a start setting, or before you accept a new version of a program, repeat the checks against a stand-in model: a planted file, a command, `@/path`, `$skill`, a
 session without tools, and the first two from a sub-agent. Look at what the program sends to the model, not at what it says.

@@ -21,7 +21,7 @@ fn notify(text: &str) -> zbus::Result<()> {
         Some("org.freedesktop.Notifications"),
         "Notify",
         &(
-            "Terbot", NEW, "terbot", "Terbot", text, actions, hints, USUAL_TIME,
+            "Tama", NEW, "tama", "Tama", text, actions, hints, USUAL_TIME,
         ),
     )?;
     Ok(())
@@ -30,7 +30,7 @@ fn notify(text: &str) -> zbus::Result<()> {
 #[cfg(not(target_os = "linux"))]
 pub fn show(text: &str) {
     rfd::MessageDialog::new()
-        .set_title("Terbot")
+        .set_title("Tama")
         .set_description(text)
         .show();
 }

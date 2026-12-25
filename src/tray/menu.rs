@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use terbot_agent::{Link, Program, ProgramState, Refused, State};
+use tama_agent::{Link, Program, ProgramState, Refused, State};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Job {
@@ -12,7 +12,7 @@ pub enum Job {
 pub enum Wish {
     Run(Job),
     Install(Program),
-    OpenTerbot,
+    OpenTama,
     OpenComputers,
     StartAtLogin(bool),
     Quit,
@@ -39,7 +39,7 @@ pub fn menu(facts: &Facts) -> Menu {
     vec![
         vec![link_row(facts)],
         accounts.into(),
-        vec![computer_row(facts), row("Open Terbot", Wish::OpenTerbot)],
+        vec![computer_row(facts), row("Open Tama", Wish::OpenTama)],
         vec![
             Row {
                 checked: Some(facts.starts_at_login),

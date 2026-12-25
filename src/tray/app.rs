@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use terbot_agent::{
+use tama_agent::{
     Agent, Program, Running, State, asked_to_stop, bots_page, computers_page, open_in_browser,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -106,7 +106,7 @@ impl App {
                     Wish::Quit => return None,
                     Wish::Run(job) => self.begin(job),
                     Wish::Install(program) => open(install_page(program)),
-                    Wish::OpenTerbot => self.open_page(bots_page),
+                    Wish::OpenTama => self.open_page(bots_page),
                     Wish::OpenComputers => self.open_page(computers_page),
                     Wish::StartAtLogin(on) => self.start_at_login(on),
                 },
@@ -143,14 +143,14 @@ impl App {
                 tracing::warn!("{job:?} did not work: {error:#}");
                 self.tell(match job {
                     Job::Connect => {
-                        "This computer is not connected. Try again from the Terbot menu.".to_owned()
+                        "This computer is not connected. Try again from the Tama menu.".to_owned()
                     }
                     Job::Disconnect => {
                         "This computer is still connected. Check your internet and try again."
                             .to_owned()
                     }
                     Job::SignIn(program) => format!(
-                        "{} is not signed in. Try again from the Terbot menu.",
+                        "{} is not signed in. Try again from the Tama menu.",
                         account(program)
                     ),
                 });
@@ -161,7 +161,7 @@ impl App {
     fn start_at_login(&self, on: bool) {
         if let Err(error) = at_login::turn(on) {
             tracing::warn!("cannot change the start at login: {error:#}");
-            self.tell("Terbot cannot change what starts when you log in.".to_owned());
+            self.tell("Tama cannot change what starts when you log in.".to_owned());
         }
     }
 

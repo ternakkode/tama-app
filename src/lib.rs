@@ -20,4 +20,4 @@ pub use log::log_to_stderr;
 pub use page::ICON_PLACE;
 pub use server::{DEFAULT_SERVER, bots_page, checked_address, computers_page};
 pub use stop::asked_to_stop;
-pub use terbot_agent_link::{Program, ProgramState, ProgramStatus, Refused};
+pub use tama_agent_link::{Program, ProgramState, ProgramStatus, Refused};

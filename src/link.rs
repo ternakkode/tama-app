@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, anyhow, bail};
 use futures_util::{SinkExt as _, StreamExt as _};
-use terbot_agent_link::{
+use tama_agent_link::{
     FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOL, ProgramStatus, Refused,
     SILENT_AFTER_SECONDS,
 };

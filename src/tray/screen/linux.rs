@@ -23,7 +23,7 @@ pub fn missing() -> Option<&'static str> {
         Ok(names.name_has_owner("org.kde.StatusNotifierWatcher".try_into()?)?)
     };
     (!has_tray().unwrap_or(false)).then_some(
-        "This desktop does not show the Terbot icon. On GNOME, install the AppIndicator extension.",
+        "This desktop does not show the Tama icon. On GNOME, install the AppIndicator extension.",
     )
 }
 
@@ -85,11 +85,11 @@ impl ksni::Tray for Tray {
     const MENU_ON_ACTIVATE: bool = true;
 
     fn id(&self) -> String {
-        "terbot".to_owned()
+        "tama".to_owned()
     }
 
     fn title(&self) -> String {
-        "Terbot".to_owned()
+        "Tama".to_owned()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {

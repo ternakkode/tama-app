@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use serde_json::Value;
-use terbot_agent_link::{Answer, ErrorKind, Event, FromComputer, Outcome};
+use tama_agent_link::{Answer, ErrorKind, Event, FromComputer, Outcome};
 use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep_until, timeout};
 

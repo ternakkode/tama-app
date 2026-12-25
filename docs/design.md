@@ -1,6 +1,6 @@
 # Design
 
-Terbot's bots, chats, memory, schedules and tools are on Terbot's server. Only the AI program runs on the user's computer, so that a bot can
+Tama's bots, chats, memory, schedules and tools are on Tama's server. Only the AI program runs on the user's computer, so that a bot can
 use the user's own Claude, ChatGPT or Grok plan and the sign-in stays there. This app starts the user's installed Claude Code, Codex or Grok and opens one
 connection to the server.
 
@@ -12,7 +12,7 @@ network. That is the reason for most of what follows.
 | Who | What they could do | What stops them |
 |---|---|---|
 | A stranger whose text a bot reads | Make the bot ask for a command or a file | The start settings and the watch, below |
-| Terbot's server, or whoever broke into it | Send any message | No message names a program, a file, a folder or a setting. The app checks each one. They can still have the user's models answer, and read those answers |
+| Tama's server, or whoever broke into it | Send any message | No message names a program, a file, a folder or a setting. The app checks each one. They can still have the user's models answer, and read those answers |
 | A page or a link | Ask to connect a computer to someone else's account | The approval reaches only the computer whose browser gave it |
 | Whoever can change this repository or its releases | Put another file there | The app takes no updates by itself yet. Later, on macOS and Windows, it takes only those that are signed with a key that is not on GitHub. For a download there is only GitHub's attestation. It names the version of the code that a file was built from, not whether that code is good |
 | Another user of the same computer | Read a program's arguments, or call the app's tool server | No secret stands in an argument, and each session has a password of its own |
@@ -28,11 +28,11 @@ it to. Some settings do not do what their names say. These are also the oldest v
 - **Two layers.** The start settings take the tools away. A watch then reads every tool call in the program's output, refuses
   every permission request, and kills the program at the first call to a tool that is not ours. The turn ends with
   `forbidden_tool`.
-- **Allowed** are Terbot's tools, the provider's own web search and its sub-agents. Codex also keeps its isolated JavaScript, which has
-  no files and no network, and Grok its to-do list and its two tools that find and call Terbot's. A session opened with tools `none`
+- **Allowed** are Tama's tools, the provider's own web search and its sub-agents. Codex also keeps its isolated JavaScript, which has
+  no files and no network, and Grok its to-do list and its two tools that find and call Tama's. A session opened with tools `none`
   has none of these.
 - **A sub-agent gets no more than the bot that starts it**, and the watch reads its calls too. Its start shows as the step `agent`,
-  the name that Terbot shows for it everywhere. What it writes is not part of the reply, what it uses is counted, and it ends with
+  the name that Tama shows for it everywhere. What it writes is not part of the reply, what it uses is counted, and it ends with
   the turn. The app chooses which options a model may give when it starts one: a folder, a Git worktree or work in the
   background would reach the computer or outlive the turn.
 - **An empty home and work folder per program**, emptied at each start of the app, and an environment built from a short list
@@ -48,7 +48,7 @@ it to. Some settings do not do what their names say. These are also the oldest v
 - **Nothing from the server becomes a setting.** A model and effort must be ones that the program reported. A session id must be a
   UUID in its usual form. A text is at most 2 MiB, and one that starts with `/` gets the line `[Message]` before it, because all
   three programs have slash commands. Characters that nobody sees do not count: Grok skips some of them and runs the command.
-- **Terbot's tools come from a small server on 127.0.0.1** with a new random token for each session. It checks the `Host` header,
+- **Tama's tools come from a small server on 127.0.0.1** with a new random token for each session. It checks the `Host` header,
   refuses browsers, and passes bodies on unread. It holds a program's first calls until `opened` was sent, so the
   server never gets a call for a session that it does not know. It checks the token before it reads a body, because any
   program on the computer can send to it. All sessions together have 16 calls open at once, as many as the server takes, and further
@@ -76,14 +76,14 @@ it to. Some settings do not do what their names say. These are also the oldest v
 | Codex | `notify` and `developer_instructions` empty | An administrator's `config.toml` can set both. The first is a program that runs after each reply and gets its text |
 | Codex | `environments: []` | `apply_patch` is still offered, and writes files without this |
 | Codex | `ephemeral` and `isolatedDynamicTools` for sessions without tools | Only this removes every tool. Such a session cannot be resumed |
-| Codex | `features.code_mode` with `direct_only_tool_namespaces` | The model calls Terbot's tools directly, and gets a picture as a picture |
+| Codex | `features.code_mode` with `direct_only_tool_namespaces` | The model calls Tama's tools directly, and gets a picture as a picture |
 | Codex | Messages are told apart by `threadId` | A sub-agent is a thread of its own, with its own turns. Its first turn would pass for the bot's |
 | Codex | At the end of the bot's turn the app interrupts each sub-agent that still runs | Codex lets them go on |
 | Codex | The tool server is not `required` | Codex would wait for it before it answers `opened`, while we hold its calls until then |
 | Grok | An agent profile with a list of tools | `--tools` does nothing in `grok agent stdio` |
 | Grok | Deny rules with patterns, such as `Read(**)` | Without them `@/path` and the file fields of `use_tool` read files. A plain `Read` also blocks the search for tools |
 | Grok | Only known names under `tools` in a profile | **One unknown name offers every tool**, also the shell |
-| Grok | `Agent(terbot-helper)`, a type of our own in `settings/agents` | Grok's own types ignore the bot's list and get every tool. A file with the name of such a type does not replace it |
+| Grok | `Agent(tama-helper)`, a type of our own in `settings/agents` | Grok's own types ignore the bot's list and get every tool. A file with the name of such a type does not replace it |
 | Grok | `Edit(**)` and not `Edit` in the deny rules | A plain `Edit` also blocks sub-agents |
 | Grok | No allow rule for `spawn_subagent`, so that Grok asks the app | `cwd` tells whether a folder exists, and a sub-agent in the background wakes the bot after its turn. The refusal carries a `followup_message`: without it the turn ends, and with it the model starts the sub-agent correctly |
 | Grok | `GROK_SUBAGENT_AWAIT_BUDGET_MS` of 65 minutes | After 10 minutes Grok puts a sub-agent in the background, and it goes on after the reply |
@@ -107,7 +107,7 @@ it to. Some settings do not do what their names say. These are also the oldest v
 - **After a refused sign-in the app says `signed_out`, whatever the program says.** A program only knows that a sign-in is there, not
   that the provider refused it. With a `ready` that never changed, the tray would offer no sign-in, and the server would hold the
   bots also after a new one. The refusal is a file, `sign-in-refused`, with the name of the model, so it lasts over a restart, and
-  `terbot-agent sign-in` can delete it while another copy runs. A sign-in command that ended well deletes it.
+  `tama-agent sign-in` can delete it while another copy runs. A sign-in command that ended well deletes it.
 - **A refusal can pass, or the user can sign in again some other way.** So each check of a program whose sign-in was refused, every 10
   minutes and at a start, sends the model one short message without tools. An answer or a usage limit ends the refusal. It
   costs the user a few tokens once, and nothing while the provider still refuses.
@@ -140,7 +140,7 @@ it to. Some settings do not do what their names say. These are also the oldest v
   is of no use, because the secret behind it was in the app's memory.
 - **One running copy per user folder**, by a lock on `running.lock` that the system releases when the app ends in any way. Two copies
   with one token would replace each other's connection for ever.
-- **A removed computer forgets its token and stays off.** `terbot-agent run` ends, and the tray offers to connect. The server says so
+- **A removed computer forgets its token and stays off.** `tama-agent run` ends, and the tray offers to connect. The server says so
   in a message. If that is lost, it refuses the next connection, about a second later. Every other end of
   the connection is tried again after 1 second, then after longer waits up to a minute, whatever the server's reason: a restart,
   silence and an error all pass.
@@ -159,21 +159,21 @@ so the tray app keeps one Tokio runtime for as long as it runs.
 
 ## The app with an icon and a menu
 
-`terbot-tray` is the same library with an icon and a menu, for people who never open a terminal.
+`tama-tray` is the same library with an icon and a menu, for people who never open a terminal.
 
-- **It shares the version, the lock and the folders with `terbot-agent`.** Only one of the two runs at a time for a user. A second start says so and ends.
+- **It shares the version, the lock and the folders with `tama-agent`.** Only one of the two runs at a time for a user. A second start says so and ends.
 - **One menu, shown by `ksni` on Linux and by `tray-icon` on macOS and Windows.** `ksni` speaks D-Bus by itself, so the app
   builds and runs without GTK. `tray-icon` can use it too, but then a left click does nothing: it hides the setting that opens the menu
   (`MENU_ON_ACTIVATE`). On macOS and Windows a left click opens the menu by default. Both need an event loop on the main thread,
   which `winit` gives without unsafe code of ours.
 - **Every row can be pressed.** Each system draws a row that cannot be pressed as switched off, so "Connected" looked like a fault.
-  A state such as "Connected" or "Claude: Ready" opens "Your computer" in Terbot, and "Not connected" connects.
+  A state such as "Connected" or "Claude: Ready" opens "Your computer" in Tama, and "Not connected" connects.
 - **A changed row is a new row.** Changed in place, "Connect this computer" could become "Disconnect this computer" under a press that
   was on its way. So each item keeps the wish that it was made with, and a press of an item that is gone does nothing. On macOS and
   Windows a row is taken out by its place: rows can share a wish, and by name the library takes out all of them. `ksni` numbers
   its items by place, and gives new numbers only when the count changes: a hidden last item comes and goes for that. The app also
   drops a wish that its newest menu no longer offers.
-- **The pages that the app itself shows look like Terbot**, with a copy of its colors in `src/page.rs`. Everything is inline and
+- **The pages that the app itself shows look like Tama**, with a copy of its colors in `src/page.rs`. Everything is inline and
   the font is the system's, because these pages may load nothing.
 - **The programs are checked also without a connection**, so a user can sign in before or after connecting.
 - **Opening the app while it is not connected opens the approval page.** `--at-login`, which only the entry for the login has, does not:
@@ -185,30 +185,31 @@ so the tray app keeps one Tokio runtime for as long as it runs.
   keeps it, because it also works over SSH. What the commands print is thrown away.
 - **A sign-in command is ended alone, not with its children.** The browser may be its child, and would close with it. It is ended
   after 10 minutes, at Quit, and when the user presses the row again, which starts over with a new page.
-- **An old app opens "Your computer"** in Terbot, which has the download.
+- **An old app opens "Your computer"** in Tama, which has the download.
 - **On Linux the app ends with the desktop session.** Otherwise it would live on without an icon, and block the next one.
-- **The icon is Terbot's mark** on a dark tile of its own, which reads on light and dark bars. macOS gets the mark alone
-  and colors it itself.
+- **The icon is Tama's head** on a grey tile of its own, which reads on light and dark bars. macOS gets the head as a shape
+  and colors it itself. Both are ready pixels in `src/tray/icons/`, four bytes each (RGBA), drawn from `package/tama.svg` and the same
+  head without its tile. So the app needs no library that reads pictures.
 
 ## Updates
 
-The releases have no key for updates yet, so an installed app never looks for one. What follows holds once `TERBOT_UPDATES_KEY` is set.
+The releases have no key for updates yet, so an installed app never looks for one. What follows holds once `TAMA_UPDATES_KEY` is set.
 
 - **On macOS and Windows the app replaces itself**: it looks at its start and every hour. On Linux it only says "Update the app",
   because installing a `.deb` needs root.
 - **The signature is the only thing that is trusted.** It is a [minisign](https://jedisct1.github.io/minisign/) signature, made on a
   maintainer's computer with a key that is never on a server, nor on GitHub. Its signed comment names the app, the system and the version, such as
-  `terbot macos 0.2.0`. The app takes only a newer version than its own, for its own system. So whoever gets into
+  `tama macos 0.3.0`. The app takes only a newer version than its own, for its own system. So whoever gets into
   GitHub cannot run code in installed apps, and cannot pass an old version or the file of the other system off as new. They can only hold updates back.
 - **The comment is read before it is checked**, but only to choose whether to download. The app makes the file's name itself, from a
   version that it could read. Nothing is unpacked or started before the signature of the whole file and of the comment is right.
-- **Updates come from the releases of this repository**, from `https://github.com/ternakkode/terbot-app/releases/latest/download/`. GitHub leads that
+- **Updates come from the releases of this repository**, from `https://github.com/ternakkode/tama-app/releases/latest/download/`. GitHub leads that
   address to the files of the release that is marked as the latest, and a draft is not among them. So the signature and the package change at the same moment, when
   the draft is published. We tried the address with the app's own HTTP client on another repository.
-- **The key is built in**, from `TERBOT_UPDATES_KEY`. A build with a key that is no key fails. Without one the app never looks, so what a user builds is never replaced by ours.
+- **The key is built in**, from `TAMA_UPDATES_KEY`. A build with a key that is no key fails. Without one the app never looks, so what a user builds is never replaced by ours.
   The first release with a lost key cannot be replaced by an update either: users must
   install the next one by hand.
-- **The change is two renames in one folder**, `.terbot-update` beside the app, and the first is undone when the second fails.
+- **The change is two renames in one folder**, `.tama-update` beside the app, and the first is undone when the second fails.
   Both systems allow that while the app runs. When that fails too, the next look puts the old app back before it deletes the folder.
 - **The new app starts after the old one has given up its connection and its lock.** On macOS the old one waits until `open` has ended:
   launchd, which started it at the login, kills what is left of its process group when it ends. When the new app cannot be started, a

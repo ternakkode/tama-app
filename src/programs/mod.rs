@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::future::join_all;
 use regex::Regex;
-use terbot_agent_link::{Model, Outcome, Program, ProgramState, ProgramStatus};
+use tama_agent_link::{Model, Outcome, Program, ProgramState, ProgramStatus};
 use tokio::sync::watch;
 use tokio::time::{Instant, timeout};
 

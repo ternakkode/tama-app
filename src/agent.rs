@@ -9,7 +9,7 @@ use tokio::sync::watch;
 use tokio::time::{Instant, sleep, timeout};
 use url::Url;
 
-use terbot_agent_link::{Program, ProgramState, ProgramStatus, Refused};
+use tama_agent_link::{Program, ProgramState, ProgramStatus, Refused};
 
 use crate::folders::{Connection, Folders, delete};
 use crate::link::Greeting;

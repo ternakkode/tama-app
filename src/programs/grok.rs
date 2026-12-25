@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use serde_json::{Value, json};
-use terbot_agent_link::{Context, ErrorKind, Model, ModelUsage, Outcome, ToolOwner};
+use tama_agent_link::{Context, ErrorKind, Model, ModelUsage, Outcome, ToolOwner};
 
 use super::driver::{
     Driver, Opened, Opening, Paragraphs, SUB_AGENT, Spent, Step, TOOL_SERVER, cannot_start,
@@ -22,7 +22,7 @@ use_leader = false
 permission_mode = "ask"
 cancel_subagents_on_turn_cancel = "always_stop"
 [permission]
-allow = ["MCPTool(terbot__*)"]
+allow = ["MCPTool(tama__*)"]
 deny = ["Read(**)", "Read(/**)", "Read(~/**)", "Edit(**)", "Edit(/**)", "Edit(~/**)", "Write(**)", "Write(/**)", "Write(~/**)", "Bash", "Grep", "Glob", "WebFetch"]
 [features]
 ask_user_question = false
@@ -40,21 +40,21 @@ subagent_rate_limit_max_attempts = 0
 enabled = false
 "#;
 const WITH_TOOLS: &str = "---
-name: terbot
-description: Answers with Terbot's tools.
-tools: search_tool, use_tool, web_search, todo_write, Agent(terbot-helper)
+name: tama
+description: Answers with Tama's tools.
+tools: search_tool, use_tool, web_search, todo_write, Agent(tama-helper)
 permissionMode: dontAsk
 mcpInheritance:
-  named: [terbot]
+  named: [tama]
 ---
 ";
 const SUB_AGENT_PROFILE: &str = "---
-name: terbot-helper
+name: tama-helper
 description: Works on one part of a task.
 tools: search_tool, use_tool, web_search, todo_write
 permissionMode: dontAsk
 mcpInheritance:
-  named: [terbot]
+  named: [tama]
 ---
 Do the task that you are given, and report what you found.
 ";
@@ -81,7 +81,7 @@ const SUB_AGENT_INPUT: [&str; 7] = [
 const START_IT_OTHERWISE: &str = "Not started. Start it again with run_in_background set to false, \
      and without cwd, isolation or any other option.";
 const WITHOUT_TOOLS: &str = "---
-name: terbot
+name: tama
 description: Answers in text only.
 tools: web_search
 disallowedTools: web_search, search_tool, use_tool
@@ -252,7 +252,7 @@ async fn start(
             "fs": {"readTextFile": false, "writeTextFile": false},
             "terminal": false,
         },
-        "clientInfo": {"name": "terbot", "version": env!("CARGO_PKG_VERSION")},
+        "clientInfo": {"name": "tama", "version": env!("CARGO_PKG_VERSION")},
     });
     let answer = rpc.call("initialize", hello).await?;
     Ok((rpc, answer))
@@ -262,10 +262,7 @@ fn write_settings(folder: &Path) -> anyhow::Result<()> {
     let agents = folder.join("agents");
     create_private(&agents)?;
     write_private(&folder.join("config.toml"), SETTINGS.as_bytes())?;
-    write_private(
-        &agents.join("terbot-helper.md"),
-        SUB_AGENT_PROFILE.as_bytes(),
-    )
+    write_private(&agents.join("tama-helper.md"), SUB_AGENT_PROFILE.as_bytes())
 }
 
 fn sign_in_method(hello: &Value) -> Option<&'static str> {
@@ -540,7 +537,7 @@ impl Grok {
             .strip_prefix(TOOL_SERVER)
             .and_then(|rest| rest.strip_prefix("__"));
         match ours {
-            Some(name) => Ok((name, ToolOwner::Terbot, &input["tool_input"])),
+            Some(name) => Ok((name, ToolOwner::Tama, &input["tool_input"])),
             None if called.contains("__") => Err(Step::Forbidden(snake_case(called))),
             None => Ok((raw, ToolOwner::Provider, input)),
         }

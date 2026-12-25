@@ -2,7 +2,7 @@ use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use terbot_agent_link::Program;
+use tama_agent_link::Program;
 
 const ENDINGS: &[&str] = if cfg!(windows) {
     &["exe", "cmd"]

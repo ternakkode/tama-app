@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use terbot_agent_link::Outcome;
+use tama_agent_link::Outcome;
 
 const MASK: &str = "[redacted]";
 const DETAIL_MAX: usize = 500;

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use anyhow::Context as _;
-use terbot_agent_link::Program;
+use tama_agent_link::Program;
 
 use super::find::{find, search_path};
 use crate::folders::{Folders, ProgramFolders};

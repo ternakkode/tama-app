@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
-use terbot_agent_link::{Context, ErrorKind, Event, Model, ModelUsage, Outcome, ToolOwner};
+use tama_agent_link::{Context, ErrorKind, Event, Model, ModelUsage, Outcome, ToolOwner};
 
 use super::driver::{
     Driver, Opened, Opening, Paragraphs, SUB_AGENT, Spent, Step, TOOL_SERVER, cannot_start,
@@ -176,8 +176,8 @@ async fn start(launch: &Launch, children: &Children) -> Result<Rpc, Outcome> {
     let mut rpc = Rpc::new(process, outcome_of_refusal);
     let hello = json!({
         "clientInfo": {
-            "name": "terbot",
-            "title": "Terbot",
+            "name": "tama",
+            "title": "Tama",
             "version": env!("CARGO_PKG_VERSION"),
         },
         "capabilities": {"experimentalApi": true},
@@ -573,7 +573,7 @@ impl Codex {
             "mcpToolCall" if self.has_tools => {
                 let name = item["tool"].as_str().unwrap_or_default().to_owned();
                 let owner = match item["server"].as_str() {
-                    Some(TOOL_SERVER) => ToolOwner::Terbot,
+                    Some(TOOL_SERVER) => ToolOwner::Tama,
                     Some("codex") if RESOURCE_READERS.contains(&name.as_str()) => {
                         ToolOwner::Provider
                     }

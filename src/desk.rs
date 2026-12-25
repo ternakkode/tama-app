@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use terbot_agent_link::{
+use tama_agent_link::{
     Answer, Ask, ErrorKind, FromComputer, Outcome, Program, REMOVED_AT_ONCE_MAX, Tools,
 };
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
@@ -181,7 +181,7 @@ impl Desk {
         }
         let room = self.find_room().await?;
         let pass = match tools {
-            Tools::Terbot => Some(self.tool_server.pass(program).map_err(cannot_start)?),
+            Tools::Tama => Some(self.tool_server.pass(program).map_err(cannot_start)?),
             Tools::None => None,
         };
         let programs = self.programs.clone();

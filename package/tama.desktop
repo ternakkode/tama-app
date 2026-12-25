@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Terbot
+Name=Tama
 Comment=Run your bots on your own Claude, ChatGPT or Grok account
-Exec=terbot-tray
-Icon=terbot
+Exec=tama-tray
+Icon=tama
 Categories=Network;

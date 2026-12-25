@@ -13,7 +13,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
-use terbot_agent_link::{COMPUTER_NAME_MAX_CHARS, ComputerOs};
+use tama_agent_link::{COMPUTER_NAME_MAX_CHARS, ComputerOs};
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 use url::Url;

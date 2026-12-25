@@ -18,8 +18,8 @@ const SILENT_LIMIT: Duration = Duration::from_secs(60);
 const SIGNATURE_MAX: usize = 64 * 1024;
 const PACKAGE_MAX: usize = 200 * 1024 * 1024;
 
-const ADDRESS: &str = "https://github.com/ternakkode/terbot-app/releases/latest/download";
-const KEY: Option<&str> = option_env!("TERBOT_UPDATES_KEY");
+const ADDRESS: &str = "https://github.com/ternakkode/tama-app/releases/latest/download";
+const KEY: Option<&str> = option_env!("TAMA_UPDATES_KEY");
 const SYSTEM: &str = if cfg!(target_os = "macos") {
     "macos"
 } else {
@@ -104,7 +104,7 @@ impl Updates {
                 .connect_timeout(CONNECT_LIMIT)
                 .read_timeout(SILENT_LIMIT)
                 .build()?,
-            folder: app.with_file_name(".terbot-update"),
+            folder: app.with_file_name(".tama-update"),
             app,
         }))
     }
@@ -154,13 +154,13 @@ impl Updates {
         fs::create_dir(&self.folder)?;
         let new = if cfg!(target_os = "macos") {
             let package = self.folder.join("package");
-            self.download(&format!("Terbot-{version}.tar.gz"), &signature, &package)
+            self.download(&format!("Tama-{version}.tar.gz"), &signature, &package)
                 .await?;
             unpack(&package, &self.folder).await?;
-            self.folder.join("Terbot.app")
+            self.folder.join("Tama.app")
         } else {
             let program = self.folder.join("new.exe");
-            self.download(&format!("Terbot-{version}.exe"), &signature, &program)
+            self.download(&format!("Tama-{version}.exe"), &signature, &program)
                 .await?;
             program
         };
@@ -222,7 +222,7 @@ impl Update {
 
 fn signed_version(comment: &str) -> anyhow::Result<Version> {
     match comment.split(' ').collect::<Vec<_>>()[..] {
-        ["terbot", SYSTEM, version] => Ok(Version::parse(version)?),
+        ["tama", SYSTEM, version] => Ok(Version::parse(version)?),
         _ => bail!("the signature is not for this app on this system"),
     }
 }

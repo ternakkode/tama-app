@@ -1,6 +1,6 @@
-# What the app and Terbot's server say to each other
+# What the app and Tama's server say to each other
 
-The app talks to one server, `https://usetama.xyz` unless you set `TERBOT_URL`. The server never connects to the app: the app opens each connection. `link/` defines every message of the
+The app talks to one server, `https://usetama.xyz` unless you set `TAMA_URL`. The server never connects to the app: the app opens each connection. `link/` defines every message of the
 WebSocket connection below, and both sides compile it.
 
 ## Connecting a computer
@@ -8,7 +8,7 @@ WebSocket connection below, and both sides compile it.
 1. The app makes a random `verifier` (43 characters, base64url of 32 bytes) and a random `state`, starts to listen on a free port of `127.0.0.1`, and opens this page in the user's browser:
    `https://usetama.xyz/connect-computer?name=Studio%20Mac&os=macos&challenge=<challenge>&port=49231&state=<state>`.
    `name` has 1 to 60 characters, `os` is `macos`, `windows` or `linux`, and `challenge` is the base64url SHA-256 of `verifier`, without padding.
-2. The user reads there what will happen, is signed in to Terbot, and presses Connect. The page goes to
+2. The user reads there what will happen, is signed in to Tama, and presses Connect. The page goes to
    `http://127.0.0.1:<port>/connected?grant=<grant>&state=<state>`, and to no other address.
 3. The app checks `state` and exchanges the grant and its `verifier` for a token of its own.
 
@@ -36,7 +36,7 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 | `answer` | The answer to a request, with its number `request` |
 | `turn_event` | A piece of the reply to the prompt with the number `turn` |
 | `turn_ended` | The end of that reply, with its `outcome` |
-| `tool_request` | The program calls a tool of Terbot: `call`, `program`, `session` and the call itself as `body`. The app passes it on unread |
+| `tool_request` | The program calls a tool of Tama: `call`, `program`, `session` and the call itself as `body`. The app passes it on unread |
 
 `answer.kind` is `done`, `opened` (`session`), `joined` (`joined`), `shortened` (`context`), `removed` (`left`: the sessions that still have files here) or `failed` (`outcome`).
 
@@ -46,7 +46,7 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 |---|---|
 | `alive` | Nothing: the program still works |
 | `text`, `thinking` | `text` |
-| `tool_started` | `call_id`, `name`, `owner` (`terbot` or `provider`), `arguments` |
+| `tool_started` | `call_id`, `name`, `owner` (`tama` or `provider`), `arguments` |
 | `tool_arguments` | `call_id`, `arguments` that came later |
 | `tool_finished` | `call_id`, `name`, `ok` |
 | `refused` | `tool` and the first 500 characters of the `request` that the app refused |
@@ -66,7 +66,7 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 
 | `ask.kind` | What it holds |
 |---|---|
-| `open_session` | `resume` (a session's id, or null), `model`, `effort`, `instructions`, and `tools` (`terbot` or `none`) |
+| `open_session` | `resume` (a session's id, or null), `model`, `effort`, `instructions`, and `tools` (`tama` or `none`) |
 | `prompt` | `turn`, `session`, `text` |
 | `join` | `session` and `text`, for a reply that is being written |
 | `cancel`, `shorten`, `close_session` | `session` |

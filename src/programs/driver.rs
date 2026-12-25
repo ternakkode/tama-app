@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use serde_json::Value;
-use terbot_agent_link::{
+use tama_agent_link::{
     Context, ErrorKind, Event, ModelUsage, Outcome, ToolOwner, Usage as TurnUsage,
 };
 
 use super::process::Process;
 
-pub(crate) const TOOL_SERVER: &str = "terbot";
+pub(crate) const TOOL_SERVER: &str = "tama";
 pub(super) const SUB_AGENT: &str = "agent";
 
 pub(crate) struct Opening {
