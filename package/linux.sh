@@ -22,7 +22,7 @@ cat >"$tree/DEBIAN/control" <<END
 Package: terbot
 Version: $version
 Architecture: $architecture
-Maintainer: Terbot <https://aerarie.com>
+Maintainer: Terbot <https://usetama.xyz>
 Depends: libc6 (>= $libc), libgcc-s1, xdg-utils
 Section: net
 Description: Run your Terbot bots on your own Claude, ChatGPT or Grok account

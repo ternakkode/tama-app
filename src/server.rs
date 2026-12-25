@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::folders::Connection;
 use crate::mask::{Secret, mask};
 
-pub const DEFAULT_SERVER: &str = "https://aerarie.com";
+pub const DEFAULT_SERVER: &str = "https://usetama.xyz";
 
 const ANSWER_LIMIT: Duration = Duration::from_secs(20);
 

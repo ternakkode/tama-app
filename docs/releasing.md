@@ -105,7 +105,7 @@ An empty one counts as not set.
 
 | Setting | Read by | What it does |
 |---|---|---|
-| `TERBOT_URL` | The app | Another server than `https://aerarie.com`. It must be `https`, or this computer |
+| `TERBOT_URL` | The app | Another server than `https://usetama.xyz`. It must be `https`, or this computer |
 | `TERBOT_UPDATES_KEY` | The build, `sign-update.sh` | The public key that every update must be signed with. It is built into the app. Without it the app never looks for updates |
 | `TERBOT_UPDATES_KEY_FILE` | `sign-update.sh` | The file with the secret key |
 | `TERBOT_APPLE_IDENTITY` | `macos.sh` | The name of the "Developer ID Application" certificate in the keychain |

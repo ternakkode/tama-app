@@ -1,12 +1,12 @@
 # What the app and Terbot's server say to each other
 
-The app talks to one server, `https://aerarie.com` unless you set `TERBOT_URL`. The server never connects to the app: the app opens each connection. `link/` defines every message of the
+The app talks to one server, `https://usetama.xyz` unless you set `TERBOT_URL`. The server never connects to the app: the app opens each connection. `link/` defines every message of the
 WebSocket connection below, and both sides compile it.
 
 ## Connecting a computer
 
 1. The app makes a random `verifier` (43 characters, base64url of 32 bytes) and a random `state`, starts to listen on a free port of `127.0.0.1`, and opens this page in the user's browser:
-   `https://aerarie.com/connect-computer?name=Studio%20Mac&os=macos&challenge=<challenge>&port=49231&state=<state>`.
+   `https://usetama.xyz/connect-computer?name=Studio%20Mac&os=macos&challenge=<challenge>&port=49231&state=<state>`.
    `name` has 1 to 60 characters, `os` is `macos`, `windows` or `linux`, and `challenge` is the base64url SHA-256 of `verifier`, without padding.
 2. The user reads there what will happen, is signed in to Terbot, and presses Connect. The page goes to
    `http://127.0.0.1:<port>/connected?grant=<grant>&state=<state>`, and to no other address.

@@ -1,4 +1,4 @@
-Run your Terbot bots on your own Claude, ChatGPT or Grok account. You need a [Terbot](https://aerarie.com) account and one of the programs Claude Code, Codex or Grok on your computer.
+Run your Terbot bots on your own Claude, ChatGPT or Grok account. You need a [Terbot](https://usetama.xyz) account and one of the programs Claude Code, Codex or Grok on your computer.
 
 | Your computer | Download |
 |---|---|
