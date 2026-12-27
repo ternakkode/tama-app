@@ -94,6 +94,21 @@ it to. Some settings do not do what their names say. These are also the oldest v
 | Grok | For no tools, a profile that names one tool and then forbids it | An empty list offers every tool |
 | Grok | The first prompt waits for `_x.ai/mcp_initialized`, for 15 seconds at most | Grok does not wait for the tool server by itself |
 
+## Standalone voice
+
+Voice uses a fresh, ephemeral Codex thread. It never resumes a bot and never receives a pass to the ordinary tool server.
+The app checks for a ChatGPT account and uses WebRTC v3 with startup context and end-of-session transcript flushing off.
+Only the browser has the microphone. The app forwards session descriptions, then routes three dynamic tools by call number.
+Any other tool or permission request ends the session. A lost link, End or a missed heartbeat ends the process even if it is still starting.
+
+Codex 0.180.0 refuses realtime with `isolatedDynamicTools`. Voice therefore uses the settings for no tools, an empty
+environment list at thread start, web search and helpers off, and an explicit list of the three dynamic tools.
+A stand-in model saw no file or command tool. Unlike typed prompts, a voice handoff enters Codex before the app can split
+skill mentions. A planted skill reached the stand-in model. This exception is specific to voice and is disclosed before use.
+
+A browser can keep its WebRTC connection open after the program reports closure. The server must revoke access to bots
+independently, and the browser must close the peer itself.
+
 ## Rules that the server relies on
 
 - A session that the app closed answers `invalid_request` with the text `the session is not open`. **Keep both as they are**: the

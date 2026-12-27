@@ -4,12 +4,14 @@ use std::time::Duration;
 
 use tama_agent_link::{
     Answer, Ask, ErrorKind, FromComputer, Outcome, Program, REMOVED_AT_ONCE_MAX, Tools,
+    VOICE_REPLY_MAX_BYTES, VoiceCommand, VoiceEvent, valid_voice_offer,
 };
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::mask;
+use crate::programs::voice::Voice;
 use crate::programs::{Children, Opening, Programs, cannot_start, could_not_start, provider_error};
 use crate::session::{Order, Session, refuse};
 use crate::tool_server::{Pass, ToolServer, lock};
@@ -55,6 +57,7 @@ pub(crate) struct Desk {
     outbox: Outbox,
     room: Arc<Semaphore>,
     sessions: Mutex<HashMap<Key, Session>>,
+    voice: Mutex<Option<Voice>>,
 }
 
 impl Desk {
@@ -71,7 +74,42 @@ impl Desk {
             outbox,
             room: Arc::new(Semaphore::new(SESSIONS_MAX)),
             sessions: Mutex::default(),
+            voice: Mutex::default(),
         })
+    }
+
+    pub(crate) fn voice(&self, session: u64, command: VoiceCommand) {
+        let mut active = lock(&self.voice);
+        if let VoiceCommand::Start { sdp } = command {
+            if active.as_ref().is_some_and(Voice::running) || !valid_voice_offer(&sdp) {
+                self.outbox.send(FromComputer::Voice {
+                    session,
+                    event: VoiceEvent::Closed,
+                });
+                return;
+            }
+            *active = Some(Voice::start(
+                session,
+                sdp,
+                self.programs.clone(),
+                self.outbox.clone(),
+                &self.children,
+            ));
+            return;
+        }
+        let Some(voice) = active.as_ref().filter(|v| v.session == session) else {
+            return;
+        };
+        let keep = match command {
+            VoiceCommand::Heartbeat => voice.heartbeat(),
+            VoiceCommand::Reply { call, text } if text.len() <= VOICE_REPLY_MAX_BYTES => {
+                voice.reply(call, text)
+            }
+            _ => false,
+        };
+        if !keep {
+            *active = None;
+        }
     }
 
     pub(crate) fn take(self: &Arc<Self>, request: u64, program: Program, ask: Ask) {

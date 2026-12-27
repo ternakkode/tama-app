@@ -10,6 +10,19 @@ and your system will warn you. It is an early version: it was tried on Linux, an
 
 Tama makes this app. Anthropic, OpenAI and SpaceXSI (x.ai) did not make it and do not endorse it. Claude, ChatGPT, Codex and Grok are their names.
 
+## Native Codex voice
+
+Voice uses a separate, temporary Codex session with your ChatGPT sign-in. It needs Codex 0.180.0 or later and an account that supports voice.
+Your browser exchanges audio directly with OpenAI. Tama handles the connection details and the assistant’s requests to list bots, send questions
+and read the replies to those questions. Asking a bot puts the question in its main chat. The voice assistant itself has no tools for commands,
+files, trading or approvals.
+
+**A local skill can reach OpenAI.** If Codex recognizes a skill name in a voice request, it can send the contents of that skill to OpenAI.
+A skill might contain private instructions or secrets. Choose device speech instead if you want to review the text before sending it.
+
+End voice in the browser to close the audio connection. Losing the link to Tama ends access to the bots, but a browser that keeps the
+audio connection open may still use your account.
+
 ## What is sent to Tama
 
 **When you connect.** The app opens a page of Tama in your browser, by itself the first time you open the app. The address of that page
@@ -36,7 +49,7 @@ your time zone.
 
 - **Your sign-in.** You sign in on the page of Anthropic, OpenAI or SpaceXSI, with their own program. The app does not open the files in which
   these programs keep it, and no message to Tama has a place for it.
-- **Your files.** The app has no message for them either, and the bots are kept from them as below.
+- **Your files.** No file transfer goes through the app. A skill loaded by Codex during voice can affect the words sent to a bot.
 - **Statistics about you.** The app collects none. Claude Code, Codex and Grok send their own to their makers.
 
 Your bots, chats and memory are on Tama's server, not on your computer. Each conversation goes from there through this app to

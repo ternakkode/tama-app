@@ -83,7 +83,11 @@ pub(super) async fn open(
     children: &Children,
 ) -> Result<Opened, Outcome> {
     let mut rpc = start(launch, children).await?;
-    let config = config(opening, tools, &tool_servers(&mut rpc).await?);
+    let config = config(
+        opening.effort.as_deref(),
+        tools,
+        &tool_servers(&mut rpc).await?,
+    );
     let mut params = json!({
         "model": opening.model,
         "cwd": launch.folders.work,
@@ -169,7 +173,7 @@ pub(super) async fn remove(
     Ok(left)
 }
 
-async fn start(launch: &Launch, children: &Children) -> Result<Rpc, Outcome> {
+pub(super) async fn start(launch: &Launch, children: &Children) -> Result<Rpc, Outcome> {
     let mut command = launch.command();
     command.arg("app-server");
     let process = Process::start(command, children).map_err(cannot_start)?;
@@ -187,7 +191,7 @@ async fn start(launch: &Launch, children: &Children) -> Result<Rpc, Outcome> {
     Ok(rpc)
 }
 
-async fn tool_servers(rpc: &mut Rpc) -> Result<Vec<String>, Outcome> {
+pub(super) async fn tool_servers(rpc: &mut Rpc) -> Result<Vec<String>, Outcome> {
     let answer = rpc
         .call("config/read", json!({"includeLayers": false}))
         .await?;
@@ -212,7 +216,11 @@ async fn tool_servers(rpc: &mut Rpc) -> Result<Vec<String>, Outcome> {
     }
 }
 
-fn config(opening: &Opening, tools: Option<&Pass>, other_servers: &[String]) -> Value {
+pub(super) fn config(
+    effort: Option<&str>,
+    tools: Option<&Pass>,
+    other_servers: &[String],
+) -> Value {
     let mut config = Map::new();
     let mut set = |name: String, value: Value| config.insert(name, value);
     for feature in FEATURES_OFF {
@@ -241,7 +249,7 @@ fn config(opening: &Opening, tools: Option<&Pass>, other_servers: &[String]) -> 
     set("features.multi_agent".to_owned(), json!(with_tools));
     set("features.multi_agent_v2".to_owned(), json!(with_tools));
     set("agents.enabled".to_owned(), json!(with_tools));
-    if let Some(effort) = &opening.effort {
+    if let Some(effort) = effort {
         set("model_reasoning_effort".to_owned(), json!(effort));
     }
     match tools {

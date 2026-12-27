@@ -3,7 +3,7 @@ use std::fmt;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 pub const REMOVED_AT_ONCE_MAX: usize = 1000;
 pub const PING_EVERY_SECONDS: u64 = 20;
@@ -11,6 +11,43 @@ pub const SILENT_AFTER_SECONDS: u64 = 60;
 pub const TOOL_CALLS_AT_ONCE_MAX: usize = 16;
 pub const TOOL_REPLY_SECONDS: u64 = 65 * 60;
 pub const COMPUTER_NAME_MAX_CHARS: usize = 60;
+pub const VOICE_SDP_MAX_BYTES: usize = 64 * 1024;
+pub const VOICE_ARGUMENTS_MAX_BYTES: usize = 16 * 1024;
+pub const VOICE_REPLY_MAX_BYTES: usize = 64 * 1024;
+pub const VOICE_HEARTBEAT_SECONDS: u64 = 3;
+pub const VOICE_SILENT_SECONDS: u64 = 7;
+
+pub fn valid_voice_offer(sdp: &str) -> bool {
+    sdp.len() <= VOICE_SDP_MAX_BYTES
+        && sdp.starts_with("v=0\r\n")
+        && !sdp.contains('\0')
+        && sdp.lines().any(|line| line.starts_with("m=audio "))
+        && sdp.lines().any(|line| line.starts_with("m=application "))
+        && !sdp.contains("a=candidate:")
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum VoiceCommand {
+    Start { sdp: String },
+    Heartbeat,
+    Reply { call: u64, text: String },
+    End,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum VoiceEvent {
+    Answer {
+        sdp: String,
+    },
+    Call {
+        call: u64,
+        tool: String,
+        arguments: String,
+    },
+    Closed,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -59,6 +96,10 @@ impl fmt::Display for Program {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FromComputer {
+    Voice {
+        session: u64,
+        event: VoiceEvent,
+    },
     Hello {
         protocol: u32,
         app_version: String,
@@ -90,6 +131,10 @@ pub enum FromComputer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FromServer {
+    Voice {
+        session: u64,
+        command: VoiceCommand,
+    },
     Welcome,
     Refused {
         reason: Refused,

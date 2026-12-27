@@ -130,6 +130,7 @@ pub(crate) async fn serve(
                 _ => continue,
             };
             match serde_json::from_str(&text) {
+                Ok(FromServer::Voice { session, command }) => desk.voice(session, command),
                 Ok(FromServer::Request {
                     request,
                     program,
@@ -140,7 +141,7 @@ pub(crate) async fn serve(
                 }
                 Ok(FromServer::Refused { reason }) => return Ok(Some(reason)),
                 Ok(FromServer::Welcome) => {}
-                Err(error) => tracing::warn!(%error, "a message from the server cannot be read"),
+                Err(_) => tracing::warn!("a message from the server cannot be read"),
             }
         }
     };

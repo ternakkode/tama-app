@@ -15,9 +15,9 @@ How to begin:
   tama-agent connect           Approve this computer in your browser
   tama-agent run               Stay connected; your bots wait while this is off
 
-Your sign-in stays on this computer. The programs get no commands, no files and
-no web pages of this computer: they answer, search the web at their provider and
-use Tama's tools.";
+Your sign-in stays on this computer. Bots have no tools for local files or commands.
+With native voice, audio goes to OpenAI. Codex may include a local skill's
+contents in a request to OpenAI.";
 
 #[derive(Debug, Parser)]
 #[command(name = "tama-agent", version, about = ABOUT, after_help = AFTER_HELP)]

@@ -33,6 +33,7 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 |---|---|
 | `hello` | First message: `protocol`, `app_version` and `programs` |
 | `programs` | `programs` again, at each change. For each program: `program` (`claude`, `codex`, `grok`), `state` (`not_installed`, `too_old`, `signed_out`, `ready`), `version`, and `models` with `name`, `label`, `description` and `efforts` |
+| `voice` | A voice `session` number and an `event` as below |
 | `answer` | The answer to a request, with its number `request` |
 | `turn_event` | A piece of the reply to the prompt with the number `turn` |
 | `turn_ended` | The end of that reply, with its `outcome` |
@@ -61,6 +62,7 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 |---|---|
 | `welcome` | The answer to `hello` |
 | `refused` | `reason`: `update_app` for a `protocol` that the server does not speak, or `removed`. The app stays off after it |
+| `voice` | A voice `session` number and a `command` as below |
 | `request` | `request`, `program` and `ask` |
 | `tool_reply` | The result of a `tool_request`: `call`, `status`, `body` |
 
@@ -81,6 +83,25 @@ No message can name a program's file, a folder, a setting or a tool server on th
 { "type": "turn_event", "turn": 3, "event": { "kind": "text", "text": "BTC rose 1.8%" } }
 { "type": "turn_ended", "turn": 3, "outcome": { "kind": "finished" } }
 ```
+
+### Voice (protocol 3)
+
+One temporary Codex session at a time. The server chooses a fresh number for each session. Numbers are local to the connection.
+
+| `command.kind` | What it holds |
+|---|---|
+| `start` | `sdp`, the browser’s WebRTC offer before it gathers candidates |
+| `heartbeat` | Every 3 seconds. After 7 seconds without one the app ends voice |
+| `reply` | `call`, `text` (up to 64 KiB) |
+| `end` | Stop voice and discard outstanding calls |
+
+| `event.kind` | What it holds |
+|---|---|
+| `answer` | `sdp`, the WebRTC answer. Each session description is at most 64 KiB |
+| `call` | `call` counts from 1. `tool` is `list_bots`, `ask_bot` or `get_bot_reply`. `arguments` is a JSON object encoded as a string of at most 16 KiB |
+| `closed` | The session ended or could not start |
+
+No audio or transcript goes over this link. Tool arguments can contain what the speaker asked.
 
 ### Limits
 

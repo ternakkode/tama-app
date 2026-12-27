@@ -6,6 +6,7 @@ mod grok;
 mod launch;
 mod process;
 mod rpc;
+pub(crate) mod voice;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
