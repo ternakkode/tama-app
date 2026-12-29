@@ -4,11 +4,10 @@ use std::time::Duration;
 use anyhow::{Context as _, anyhow, bail};
 use futures_util::{SinkExt as _, StreamExt as _};
 use tama_agent_link::{
-    Format, Frame, FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOLS_HEADER, ProgramStatus,
-    Received, Refused, SILENT_AFTER_SECONDS,
+    Format, Frame, FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOLS_HEADER, Received,
+    Refused, SILENT_AFTER_SECONDS,
 };
 use tokio::net::TcpStream;
-use tokio::sync::watch;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode, header};
@@ -18,7 +17,7 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async_with_conf
 
 use crate::desk::{Desk, Outbox};
 use crate::folders::Connection;
-use crate::programs::{Children, Programs};
+use crate::programs::{Children, Programs, watch_programs};
 use crate::tool_server::ToolServer;
 
 const CONNECT_LIMIT: Duration = Duration::from_secs(20);
@@ -104,7 +103,9 @@ pub(crate) async fn serve(
         tool_server.clone(),
         outbox.clone(),
     );
-    children.spawn(tell_changes(programs.statuses(), outbox));
+    children.spawn(watch_programs(programs.statuses(), move |programs| {
+        outbox.send(FromComputer::Programs { programs });
+    }));
     let (mut sink, mut stream) = socket.split();
 
     let send = async {
@@ -157,16 +158,6 @@ pub(crate) async fn serve(
     tokio::select! {
         ended = send => ended,
         ended = receive => ended,
-    }
-}
-
-async fn tell_changes(mut statuses: watch::Receiver<Option<Vec<ProgramStatus>>>, outbox: Outbox) {
-    statuses.mark_changed();
-    while statuses.changed().await.is_ok() {
-        let Some(programs) = statuses.borrow_and_update().clone() else {
-            continue;
-        };
-        outbox.send(FromComputer::Programs { programs });
     }
 }
 

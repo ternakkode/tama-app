@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use tama_agent_link::{Context, ErrorKind, Event, Model, ModelUsage, Outcome, ToolOwner};
 
+use super::Removal;
 use super::driver::{
     Driver, Opened, Opening, Paragraphs, SUB_AGENT, Spent, Step, TOOL_SERVER, cannot_start,
     context, could_not_start, count, error_of_status, finished, no_such_session, provider_error,
@@ -154,23 +155,26 @@ pub(super) async fn remove(
     launch: &Launch,
     sessions: &[String],
     children: &Children,
-) -> Result<Vec<(String, Outcome)>, Outcome> {
+) -> Result<Removal, Outcome> {
     let mut rpc = start(launch, children).await?;
-    let mut left = Vec::new();
+    let mut removal = Removal::default();
     for (index, session) in sessions.iter().enumerate() {
         let params = json!({"threadId": session});
         match rpc.call("thread/delete", params).await {
             Err(silent @ Outcome::CouldNotStart { .. }) => {
-                let rest = sessions[index..].iter();
-                left.extend(rest.map(|session| (session.clone(), silent.clone())));
+                removal.first_error.get_or_insert(silent);
+                removal.left.extend_from_slice(&sessions[index..]);
                 break;
             }
-            Err(outcome) if outcome != no_such_session() => left.push((session.clone(), outcome)),
+            Err(outcome) if outcome != no_such_session() => {
+                removal.first_error.get_or_insert(outcome);
+                removal.left.push(session.clone());
+            }
             _ => {}
         }
     }
     rpc.close().await;
-    Ok(left)
+    Ok(removal)
 }
 
 pub(super) async fn start(launch: &Launch, children: &Children) -> Result<Rpc, Outcome> {

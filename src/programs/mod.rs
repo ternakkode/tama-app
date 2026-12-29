@@ -51,11 +51,30 @@ pub(crate) struct Programs {
     statuses: watch::Sender<Option<Vec<ProgramStatus>>>,
 }
 
+#[derive(Default)]
+struct Removal {
+    left: Vec<String>,
+    first_error: Option<Outcome>,
+}
+
 #[derive(PartialEq)]
 struct Trace {
     file: Option<PathBuf>,
     changed: Option<SystemTime>,
     signed_in: Option<SystemTime>,
+}
+
+pub(crate) async fn watch_programs(
+    mut statuses: watch::Receiver<Option<Vec<ProgramStatus>>>,
+    publish: impl Fn(Vec<ProgramStatus>),
+) {
+    statuses.mark_changed();
+    while statuses.changed().await.is_ok() {
+        let Some(programs) = statuses.borrow_and_update().clone() else {
+            continue;
+        };
+        publish(programs);
+    }
 }
 
 impl Programs {
@@ -321,19 +340,18 @@ impl Programs {
         sessions: &[String],
         children: &Children,
     ) -> Vec<String> {
-        let left = self
+        let Removal { left, first_error } = self
             .try_remove(program, sessions, children)
             .await
-            .unwrap_or_else(|outcome| {
-                let all = sessions.iter();
-                all.map(|session| (session.clone(), outcome.clone()))
-                    .collect()
+            .unwrap_or_else(|outcome| Removal {
+                left: sessions.to_vec(),
+                first_error: Some(outcome),
             });
-        if let Some((_, outcome)) = left.first() {
-            let outcome = mask::outcome(outcome.clone());
+        if let Some(outcome) = first_error.filter(|_| !left.is_empty()) {
+            let outcome = mask::outcome(outcome);
             tracing::warn!(%program, left = left.len(), ?outcome, "the files of removed sessions stay");
         }
-        left.into_iter().map(|(session, _)| session).collect()
+        left
     }
 
     async fn try_remove(
@@ -341,24 +359,28 @@ impl Programs {
         program: Program,
         sessions: &[String],
         children: &Children,
-    ) -> Result<Vec<(String, Outcome)>, Outcome> {
+    ) -> Result<Removal, Outcome> {
         let folders = self.folders.program(program).map_err(cannot_start)?;
         let remove = match program {
             Program::Claude => claude::remove,
             Program::Grok => grok::remove,
             Program::Codex => {
                 if !folders.settings.join("sessions").exists() {
-                    return Ok(Vec::new());
+                    return Ok(Removal::default());
                 }
                 let launch = self.launch_checked(program)?;
                 return codex::remove(&launch, sessions, children).await;
             }
         };
-        let failed = |session: &String| {
-            let error = remove(&folders.settings, session).err()?;
-            Some((session.clone(), cannot_start(error)))
-        };
-        let left = sessions.iter().filter_map(failed).collect();
+        let mut removal = Removal::default();
+        for session in sessions {
+            if let Err(error) = remove(&folders.settings, session) {
+                removal
+                    .first_error
+                    .get_or_insert_with(|| cannot_start(error));
+                removal.left.push(session.clone());
+            }
+        }
         if program == Program::Grok
             && let Err(error) = grok::remove_shared(&folders.settings)
         {
@@ -367,7 +389,7 @@ impl Programs {
                 "Grok's shared files stay"
             );
         }
-        Ok(left)
+        Ok(removal)
     }
 
     fn launch_checked(&self, program: Program) -> Result<Launch, Outcome> {

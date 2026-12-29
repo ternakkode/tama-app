@@ -14,7 +14,7 @@ use tama_agent_link::{Program, ProgramState, ProgramStatus, Refused};
 use crate::folders::{Connection, Folders, delete};
 use crate::link::Greeting;
 use crate::mask::mask;
-use crate::programs::{Children, Launch, Programs, finish};
+use crate::programs::{Children, Launch, Programs, finish, watch_programs};
 use crate::{approval, link, server};
 
 const FIRST_WAIT: Duration = Duration::from_secs(1);
@@ -191,7 +191,9 @@ impl Agent {
         tokio::select! {
             () = stop => {}
             () = programs.keep_checked() => {}
-            () = self.show_programs(&programs) => {}
+            () = watch_programs(programs.statuses(), |programs| {
+                self.state.send_modify(|state| state.programs = programs);
+            }) => {}
             () = self.follow_connection(&programs) => {}
         }
         self.children.stop().await;
@@ -287,17 +289,6 @@ impl Agent {
         let ended = link::serve(*socket, format, programs, &children).await;
         children.stop().await;
         ended
-    }
-
-    async fn show_programs(&self, programs: &Programs) {
-        let mut statuses = programs.statuses();
-        statuses.mark_changed();
-        while statuses.changed().await.is_ok() {
-            let Some(programs) = statuses.borrow_and_update().clone() else {
-                continue;
-            };
-            self.state.send_modify(|state| state.programs = programs);
-        }
     }
 
     fn show_link(&self, link: Link) {
