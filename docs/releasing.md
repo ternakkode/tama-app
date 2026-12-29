@@ -87,7 +87,11 @@ The packages carry `package/licences.txt`, because most libraries ask that their
 
    Installed apps look every hour. Once there is a key, every release that is marked as the latest needs both `.minisig` files, or the apps find no update.
 
-When `PROTOCOL` in `link/` went up, the order matters: see [protocol.md](protocol.md#changing-a-message).
+Two cases need an order with the server:
+
+- **The first version after 0.4.0 sends the approval of a computer in Protobuf.** Release it only when the live server and the one before it both read that: see
+  [protocol.md](protocol.md#connecting-a-computer). With an older server nobody could connect a computer.
+- **`PROTOCOL` in `link/` went up:** see [protocol.md](protocol.md#changing-a-message).
 
 ## A bad release
 
