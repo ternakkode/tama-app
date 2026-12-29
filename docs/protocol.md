@@ -46,7 +46,7 @@ A number names the language of a connection. Both sides speak two:
 1. The server's answer to the WebSocket request has the header `tama-link-protocols: 4`: the numbers that it speaks in binary frames, with commas between them. A server that
    speaks only JSON sends no such header.
 2. The app sends `hello` in Protobuf when 4 is in that list, and in JSON otherwise.
-3. The server answers in the form of that `hello`, and the form stays for the whole connection. A frame of the other kind ends it.
+3. The server answers in the form of that `hello`, and the form stays for the whole connection. The server ends it at a frame of the other kind, and the app passes over one.
 
 So an app from before Protobuf still works with a newer server, and the app works with a server from before it. Neither side sends anything twice to find out.
 
@@ -54,7 +54,9 @@ So an app from before Protobuf still works with a newer server, and the app work
 
 - **An enum has a value 0, `…_UNSPECIFIED`, that nobody sends.** A 0, an unknown value and a `oneof` without a case make the whole message unreadable. The server then closes the connection, and
   the app leaves the message out.
-- **A field that must be there and is not makes the message unreadable too**, so a missing number never counts as 0.
+- **An id, a count or a part that must be there and is not makes the message unreadable too**, so a missing count never counts as 0. A missing text reads as an empty one.
+- **The lists in one Protobuf message** (programs, models, sessions, usage) take at most 512 KiB, `LISTS_MAX_BYTES`. An empty item has 2 bytes in the message and about 100 in memory, so 8 MiB of
+  them would take hundreds of MB. More is unreadable, and is refused before anything is decoded. The app reports at most a quarter of that as the models of one program, and leaves out the rest.
 - A time is a `google.protobuf.Timestamp`. `cost_usd` is a decimal number as text, without an exponent.
 
 ### JSON that stays
