@@ -13,6 +13,7 @@ pub const PROTOCOL: u32 = 4;
 pub const PROTOCOLS_HEADER: &str = "tama-link-protocols";
 pub const SESSION_NOT_OPEN: &str = "the session is not open";
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
+pub const LISTS_MAX_BYTES: usize = 512 * 1024;
 pub const REMOVED_AT_ONCE_MAX: usize = 1000;
 pub const PING_EVERY_SECONDS: u64 = 20;
 pub const SILENT_AFTER_SECONDS: u64 = 60;

@@ -1,9 +1,10 @@
 use std::fmt;
 
 use prost::Message as _;
+use prost::encoding::{DecodeContext, WireType, decode_key, decode_varint, skip_field};
 use serde::Deserialize;
 
-use crate::{FromComputer, FromServer, JSON_PROTOCOL, PROTOCOL, proto};
+use crate::{FromComputer, FromServer, JSON_PROTOCOL, LISTS_MAX_BYTES, PROTOCOL, proto};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
@@ -28,6 +29,7 @@ pub enum Unreadable {
     Json(serde_json::Error),
     Protobuf(prost::DecodeError),
     Field(&'static str),
+    LongLists,
 }
 
 impl Format {
@@ -77,7 +79,7 @@ impl Received<'_> {
 
         match self {
             Self::Text(text) => Ok(serde_json::from_str::<Spoken>(text)?.protocol),
-            Self::Binary(bytes) => match proto::FromComputer::decode(bytes)?.message {
+            Self::Binary(bytes) => match FromComputer::decode(bytes)?.message {
                 Some(proto::from_computer::Message::Hello(hello)) => Ok(hello.protocol),
                 _ => Err(Unreadable::Field("hello")),
             },
@@ -86,7 +88,7 @@ impl Received<'_> {
 }
 
 macro_rules! written_and_read {
-    ($($message:ident),*) => {
+    ($($message:ident with lists at $lists:expr;)*) => {
         $(impl $message {
             pub fn write(self, format: Format) -> Result<Frame, serde_json::Error> {
                 Ok(match format {
@@ -98,14 +100,47 @@ macro_rules! written_and_read {
             pub fn read(message: Received<'_>) -> Result<Self, Unreadable> {
                 match message {
                     Received::Text(text) => Ok(serde_json::from_str(text)?),
-                    Received::Binary(bytes) => proto::$message::decode(bytes)?.try_into(),
+                    Received::Binary(bytes) => Self::decode(bytes)?.try_into(),
                 }
+            }
+
+            fn decode(bytes: &[u8]) -> Result<proto::$message, Unreadable> {
+                let lists: &[&[u32]] = &$lists;
+                for path in lists {
+                    if bytes_at(path, bytes)? > LISTS_MAX_BYTES {
+                        return Err(Unreadable::LongLists);
+                    }
+                }
+                Ok(proto::$message::decode(bytes)?)
             }
         })*
     };
 }
 
-written_and_read!(FromComputer, FromServer);
+written_and_read! {
+    FromComputer with lists at [&[1], &[2], &[3], &[4, 9]];
+    FromServer with lists at [&[3, 9]];
+}
+
+fn bytes_at(path: &[u32], mut message: &[u8]) -> Result<usize, Unreadable> {
+    let Some((field, rest)) = path.split_first() else {
+        return Ok(message.len());
+    };
+    let mut total = 0;
+    while !message.is_empty() {
+        let (found, kind) = decode_key(&mut message)?;
+        if found != *field || kind != WireType::LengthDelimited {
+            skip_field(kind, found, &mut message, DecodeContext::default())?;
+            continue;
+        }
+        let length = usize::try_from(decode_varint(&mut message)?).ok();
+        let parts = length.and_then(|length| message.split_at_checked(length));
+        let (part, after) = parts.ok_or(Unreadable::Field("length"))?;
+        total += bytes_at(rest, part)?;
+        message = after;
+    }
+    Ok(total)
+}
 
 impl fmt::Display for Unreadable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -113,6 +148,7 @@ impl fmt::Display for Unreadable {
             Self::Json(error) => write!(f, "the message is not what was expected: {error}"),
             Self::Protobuf(error) => write!(f, "the message is not what was expected: {error}"),
             Self::Field(name) => write!(f, "the message has no known value for {name}"),
+            Self::LongLists => f.write_str("the lists in the message are too long"),
         }
     }
 }
