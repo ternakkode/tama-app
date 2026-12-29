@@ -4043,6 +4043,7 @@ crossbeam-channel 0.5.17  https://github.com/crossbeam-rs/crossbeam
 crossbeam-queue 0.3.14  https://github.com/crossbeam-rs/crossbeam
 crossbeam-utils 0.8.23  https://github.com/crossbeam-rs/crossbeam
 displaydoc 0.2.7  https://github.com/yaahc/displaydoc
+either 1.19.0  https://github.com/rayon-rs/either
 equivalent 1.0.3  https://github.com/indexmap-rs/equivalent
 errno 0.3.15  https://github.com/lambda-fairy/rust-errno
 event-listener-strategy 0.5.4  https://github.com/smol-rs/event-listener-strategy
@@ -4060,6 +4061,7 @@ hyper-rustls 0.27.10  https://github.com/rustls/hyper-rustls
 idna 1.1.0  https://github.com/servo/rust-url/
 idna_adapter 1.2.2  https://github.com/hsivonen/idna_adapter
 indexmap 2.15.0  https://github.com/indexmap-rs/indexmap
+itertools 0.15.0  https://github.com/rust-itertools/itertools
 lazy_static 1.5.1  https://github.com/rust-lang-nursery/lazy-static.rs
 linux-raw-sys 0.12.1  https://github.com/sunfishcode/linux-raw-sys
 linux-raw-sys 0.4.15  https://github.com/sunfishcode/linux-raw-sys
@@ -4073,6 +4075,11 @@ parking 2.2.1  https://github.com/smol-rs/parking
 percent-encoding 2.3.2  https://github.com/servo/rust-url/
 png 0.18.1  https://github.com/image-rs/image-png
 polling 3.12.0  https://github.com/smol-rs/polling
+prost-derive 0.14.6  https://github.com/tokio-rs/prost
+prost-reflect-derive 0.16.1  https://github.com/andrewhickman/prost-reflect
+prost-reflect 0.16.5  https://github.com/andrewhickman/prost-reflect
+prost-types 0.14.6  https://github.com/tokio-rs/prost
+prost 0.14.6  https://github.com/tokio-rs/prost
 regex-automata 0.4.19  https://github.com/rust-lang/regex
 regex-syntax 0.8.12  https://github.com/rust-lang/regex
 regex 1.13.2  https://github.com/rust-lang/regex
@@ -5927,7 +5934,7 @@ objc2-service-management 0.3.2  https://github.com/madsmtm/objc2
 objc2-uniform-type-identifiers 0.3.2  https://github.com/madsmtm/objc2
 pastey 0.2.3  https://github.com/as1100k/pastey
 pin-project-lite 0.2.19  https://github.com/taiki-e/pin-project-lite
-proc-macro2 1.0.107  https://github.com/dtolnay/proc-macro2
+proc-macro2 1.0.113  https://github.com/dtolnay/proc-macro2
 process-wrap 11.1.0  https://github.com/watchexec/process-wrap
 quote 1.0.47  https://github.com/dtolnay/quote
 rand 0.9.5  https://github.com/rust-random/rand
@@ -5945,7 +5952,7 @@ serde_repr 0.1.21  https://github.com/dtolnay/serde-repr
 serde_urlencoded 0.7.1  https://github.com/nox/serde_urlencoded
 simdutf8 0.1.5  https://github.com/rusticstuff/simdutf8
 syn 2.0.119  https://github.com/dtolnay/syn
-syn 3.0.10  https://github.com/dtolnay/syn
+syn 3.0.12  https://github.com/dtolnay/syn
 sync_wrapper 1.0.3  https://github.com/Actyx/sync_wrapper
 thiserror-impl 1.0.69  https://github.com/dtolnay/thiserror
 thiserror-impl 2.0.21  https://github.com/dtolnay/thiserror
