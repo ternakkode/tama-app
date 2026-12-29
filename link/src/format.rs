@@ -31,10 +31,6 @@ pub enum Unreadable {
 }
 
 impl Format {
-    pub fn offered() -> String {
-        PROTOCOL.to_string()
-    }
-
     pub fn chosen(offered: Option<&str>) -> Self {
         let mut protocols = offered.unwrap_or_default().split(',');
         if protocols.any(|offer| offer.trim().parse() == Ok(PROTOCOL)) {
