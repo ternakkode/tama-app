@@ -24,8 +24,8 @@ This app runs on a user's own computer. It starts the user's installed Claude Co
 - **The tray holds no rule.** `src/tray/menu.rs` turns the state into rows, `app.rs` acts on a press, and the other files deal with the system.
 - **An update is trusted only by its signature**, over the file and the comment with the system and the version. Nothing is unpacked or started before that check in
   `src/tray/update.rs`. The name `Tama-<version>` and the comment are the same in `package/sign-update.sh`.
-- **A rule that the server shares lives in `link/`, once.** `link.proto` holds the messages, `link/src/lib.rs` the types that the
-  code uses. Change a message as [docs/protocol.md](docs/protocol.md#changing-a-message) says.
+- **A rule that the server shares lives in `link/`, once.** `link.proto` holds the messages of the connection and
+  `computers.proto` those of the other calls. `link/src/lib.rs` holds the types that the code uses. Change a message as [docs/protocol.md](docs/protocol.md#changing-a-message) says.
 - **When you change what is sent or kept, change the README with it.** Every sentence there has to be true.
 - **Nothing may need GTK or another system library on Linux.**
 - **No comments**, in any language or file. A reason that a later reader needs goes into `docs/design.md`.

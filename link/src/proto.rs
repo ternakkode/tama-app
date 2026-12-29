@@ -1,9 +1,17 @@
+use std::sync::LazyLock;
+
 use jiff::Timestamp as Time;
+use prost_reflect::DescriptorPool;
 use prost_types::Timestamp;
 
 use crate::{self as link, Unreadable};
 
 include!(concat!(env!("OUT_DIR"), "/tama.link.v1.rs"));
+
+static DESCRIPTORS: LazyLock<DescriptorPool> = LazyLock::new(|| {
+    DescriptorPool::decode(include_bytes!(concat!(env!("OUT_DIR"), "/descriptors.bin")).as_slice())
+        .expect("the build writes valid descriptors")
+});
 
 const NANOS: i128 = 1_000_000_000;
 
@@ -37,6 +45,7 @@ words!(
     "state",
     [NotInstalled, TooOld, SignedOut, Ready]
 );
+words!(ComputerOs, ComputerOs, "os", [Macos, Windows, Linux]);
 words!(Refused, RefusedReason, "reason", [UpdateApp, Removed]);
 words!(Tools, Tools, "tools", [Tama, None]);
 words!(ToolOwner, ToolOwner, "owner", [Tama, Provider]);

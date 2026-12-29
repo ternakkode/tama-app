@@ -35,6 +35,10 @@ static ADDRESSES_AND_LONG_CODES: LazyLock<Regex> = LazyLock::new(|| {
 pub(crate) struct Secret(String);
 
 impl Secret {
+    pub(crate) fn new(text: String) -> Self {
+        Self(text)
+    }
+
     pub(crate) fn expose(&self) -> &str {
         &self.0
     }

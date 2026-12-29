@@ -23,6 +23,12 @@ The approval can only reach the computer whose browser gave it. So a link that s
 
 The token works on the last three only.
 
+The messages of the first three are in [`computers.proto`](../link/proto/tama/link/v1/computers.proto). The app asks for Protobuf (`Accept: application/protobuf, application/json;q=0.5`) and
+reads each answer by its `Content-Type`, because an older server answers in JSON. A refusal is a `CallRefused`, or `{ "error": { "code", "message" } }` in JSON.
+
+**The app still sends `grant` and `verifier` as JSON.** An older server cannot read them in Protobuf, and the app never sends a grant twice to find out. The app sends them in Protobuf only
+from a release that comes after a server which reads both has been live for one release.
+
 ## The connection
 
 Every message is one Protobuf message in a binary frame of at most 8 MiB: `FromComputer` from the app and `FromServer` from the server, in

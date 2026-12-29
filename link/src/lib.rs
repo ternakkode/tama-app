@@ -1,3 +1,4 @@
+pub mod calls;
 mod format;
 mod proto;
 

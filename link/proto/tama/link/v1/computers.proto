@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package tama.link.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tama/link/v1/link.proto";
+
+message ClaimComputer {
+  optional string grant = 1 [debug_redact = true];
+  optional string verifier = 2 [debug_redact = true];
+}
+
+message ClaimedComputer {
+  string computer_id = 1;
+  string token = 2 [debug_redact = true];
+}
+
+message Computer {
+  string id = 1;
+  string name = 2;
+  ComputerOs os = 3;
+  optional string app_version = 4;
+  bool connected = 5;
+  bool in_use = 6;
+  google.protobuf.Timestamp last_seen_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  repeated ComputerProgram programs = 9;
+}
+
+message ComputerProgram {
+  Program program = 1;
+  ProgramState state = 2;
+  optional string version = 3;
+}
+
+message CallRefused {
+  string code = 1;
+  string message = 2;
+}
+
+enum ComputerOs {
+  COMPUTER_OS_UNSPECIFIED = 0;
+  COMPUTER_OS_MACOS = 1;
+  COMPUTER_OS_WINDOWS = 2;
+  COMPUTER_OS_LINUX = 3;
+}

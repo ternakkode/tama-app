@@ -11,11 +11,13 @@ publish.workspace = true
 [dependencies]
 jiff.workspace = true
 prost = "0.14.6"
+prost-reflect = { version = "0.16.5", features = ["derive"] }
 prost-types = "0.14.6"
 serde.workspace = true
 serde_json.workspace = true
 
 [build-dependencies]
+prost = "0.14.6"
 prost-build = "0.14.6"
 protox = "0.10.0"
 

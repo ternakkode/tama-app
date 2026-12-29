@@ -2443,7 +2443,19 @@ dependencies = [
  "logos",
  "miette",
  "prost",
+ "prost-reflect-derive",
  "prost-types",
+]
+
+[[package]]
+name = "prost-reflect-derive"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "30320eb03b43b7dfcaf9b361f808a4f1adad1e718ad219df1d7e4283e34e73f5"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3246,6 +3258,7 @@ dependencies = [
  "jiff",
  "prost",
  "prost-build",
+ "prost-reflect",
  "prost-types",
  "protox",
  "serde",
