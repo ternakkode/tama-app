@@ -109,7 +109,9 @@ pub(crate) async fn remove_this_computer(connection: &Connection) -> anyhow::Res
     let request = client()?
         .delete(connection.server.join("/v1/computers/self")?)
         .bearer_auth(connection.token.expose());
-    send(request).await?;
+    if send(request).await?.is_some() {
+        bail!("the server did not confirm that this computer is removed");
+    }
     Ok(())
 }
 
