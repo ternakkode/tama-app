@@ -278,13 +278,13 @@ impl Agent {
         children: &Children,
     ) -> anyhow::Result<Option<Refused>> {
         self.folders.keep_sessions_only_of(connection.computer_id);
-        let socket = match link::connect(connection, programs).await? {
-            Greeting::Welcome(socket) => socket,
+        let (socket, format) = match link::connect(connection, programs).await? {
+            Greeting::Welcome(socket, format) => (socket, format),
             Greeting::Refused(reason) => return Ok(Some(reason)),
         };
         self.show_link(Link::Connected);
         let children = children.child();
-        let ended = link::serve(*socket, programs, &children).await;
+        let ended = link::serve(*socket, format, programs, &children).await;
         children.stop().await;
         ended
     }

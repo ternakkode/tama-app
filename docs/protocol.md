@@ -25,7 +25,44 @@ The token works on the last three only.
 
 ## The connection
 
-Every message is one JSON object in a text frame of at most 8 MiB, told apart by `type`.
+Every message is one Protobuf message in a binary frame of at most 8 MiB: `FromComputer` from the app and `FromServer` from the server, in
+[`link.proto`](../link/proto/tama/link/v1/link.proto). The build makes the Rust types from that file.
+
+### Which language
+
+A number names the language of a connection. Both sides speak two:
+
+| Number | Form |
+|---|---|
+| 4 | Protobuf in binary frames |
+| 3 | The same messages as JSON in text frames, told apart by `type` |
+
+1. The server's answer to the WebSocket request has the header `tama-link-protocols: 4`: the numbers that it speaks in binary frames, with commas between them. A server that
+   speaks only JSON sends no such header.
+2. The app sends `hello` in Protobuf when 4 is in that list, and in JSON otherwise.
+3. The server answers in the form of that `hello`, and the form stays for the whole connection. A frame of the other kind ends it.
+
+So an app from before Protobuf still works with a newer server, and the app works with a server from before it. Neither side sends anything twice to find out.
+
+### Values
+
+- **An enum has a value 0, `…_UNSPECIFIED`, that nobody sends.** A 0, an unknown value and a `oneof` without a case make the whole message unreadable. The server then closes the connection, and
+  the app leaves the message out.
+- **A field that must be there and is not makes the message unreadable too**, so a missing number never counts as 0.
+- A time is a `google.protobuf.Timestamp`. `cost_usd` is a decimal number as text, without an exponent.
+
+### JSON that stays
+
+These hold a document of someone else, and go through as they are:
+
+| Field | Whose it is |
+|---|---|
+| `mcp_json` of `tool_request` and `tool_reply` | The call and its answer in the Model Context Protocol. The app passes both on unread |
+| `arguments_json` of `tool_started`, `tool_arguments` and the voice `call` | What the AI program wrote for the tool |
+
+What the app says to Claude Code, Codex and Grok on this computer is their own language. `connection.json` is read by the app alone, and an older app must be able to read it.
+
+The tables below name the messages and fields of both forms. JSON writes `body` for `mcp_json` and `arguments` for `arguments_json`.
 
 ### From the app
 
@@ -76,6 +113,8 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 
 No message can name a program's file, a folder, a setting or a tool server on the computer.
 
+One prompt and its reply, written as JSON:
+
 ```json
 { "type": "request", "request": 7, "program": "claude",
   "ask": { "kind": "prompt", "turn": 3, "session": "d0ca539d-53be-41d4-ae8f-7c7e9f116a9e", "text": "What moved BTC today?" } }
@@ -84,7 +123,7 @@ No message can name a program's file, a folder, a setting or a tool server on th
 { "type": "turn_ended", "turn": 3, "outcome": { "kind": "finished" } }
 ```
 
-### Voice (protocol 3)
+### Voice
 
 One temporary Codex session at a time. The server chooses a fresh number for each session. Numbers are local to the connection.
 
@@ -110,10 +149,12 @@ No audio or transcript goes over this link. Tool arguments can contain what the 
 
 ## Changing a message
 
-`PROTOCOL` in `link/src/lib.rs` is the number of this language. The server speaks one number and refuses every other with `update_app`.
+`PROTOCOL` in `link/src/lib.rs` is the number of the Protobuf language, and `JSON_PROTOCOL` that of the JSON one. The server refuses any other number with `update_app`.
 
-- **A new field that may be missing** (`Option`) keeps the number. Older sides leave it out or ignore it.
-- **Everything else raises it by 1**: a new kind of message or word, a field that must be there, a field that goes or changes its meaning. A side that does not know a message drops it, and the other one waits.
+- **A new field that may be missing** (`Option` in Rust, `optional` in `link.proto`) keeps the number, when nothing goes wrong if the other side passes over it. Older sides do that in silence.
+- **Everything else needs a new number**: a new kind of message or word, a field that must be there, a field that goes or changes its meaning.
+- **In `link.proto`, never change the number or the type of a field, and never use a number again.** Write `reserved` for a field that goes.
+- **The JSON language does not change any more**, because only released apps and servers speak it. It can go when no installed app uses it: the server logs the number of each connection.
 
-The change goes here first. The server then takes the new commit, and is running before the app with the new number is released: an app that was refused does not try again until it is started
-anew. Older apps show "Update the app" from that moment, so release right after it.
+The change goes here first. The server then takes the new commit, and runs before the app with the new number is released. A server that also keeps the number before it refuses nobody. Where
+it does not, an app with the old number shows "Update the app" and does not try again until it is started anew, so release right after the server.

@@ -4,8 +4,8 @@ use std::time::Duration;
 use anyhow::{Context as _, anyhow, bail};
 use futures_util::{SinkExt as _, StreamExt as _};
 use tama_agent_link::{
-    FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOL, ProgramStatus, Refused,
-    SILENT_AFTER_SECONDS,
+    Format, Frame, FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOLS_HEADER, ProgramStatus,
+    Received, Refused, SILENT_AFTER_SECONDS,
 };
 use tokio::net::TcpStream;
 use tokio::sync::watch;
@@ -28,7 +28,7 @@ const TOO_LARGE: u16 = 413;
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 pub(crate) enum Greeting {
-    Welcome(Box<Socket>),
+    Welcome(Box<Socket>, Format),
     Refused(Refused),
 }
 
@@ -54,29 +54,32 @@ pub(crate) async fn connect(
         .max_frame_size(Some(MAX_MESSAGE_BYTES));
 
     timeout(CONNECT_LIMIT, async {
-        let mut socket = match connect_async_with_config(request, Some(limits), true).await {
-            Ok((socket, _)) => socket,
-            Err(SocketError::Http(answer)) if answer.status() == StatusCode::UNAUTHORIZED => {
-                return Ok(Greeting::Refused(Refused::Removed));
-            }
-            Err(error) => return Err(error).context("cannot reach the server"),
-        };
+        let (mut socket, answer) =
+            match connect_async_with_config(request, Some(limits), true).await {
+                Ok(connected) => connected,
+                Err(SocketError::Http(answer)) if answer.status() == StatusCode::UNAUTHORIZED => {
+                    return Ok(Greeting::Refused(Refused::Removed));
+                }
+                Err(error) => return Err(error).context("cannot reach the server"),
+            };
+        let offered = answer.headers().get(PROTOCOLS_HEADER);
+        let format = Format::chosen(offered.and_then(|offered| offered.to_str().ok()));
         let hello = FromComputer::Hello {
-            protocol: PROTOCOL,
+            protocol: format.protocol(),
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             programs: programs.statuses().borrow().clone().unwrap_or_default(),
         };
-        socket
-            .send(Message::text(serde_json::to_string(&hello)?))
-            .await?;
+        socket.send(to_send(hello.write(format)?)).await?;
         while let Some(message) = socket.next().await {
-            let text = match message? {
-                Message::Text(text) => text,
-                Message::Close(frame) => return Err(closed(frame)),
-                _ => continue,
+            let message = message?;
+            if let Message::Close(frame) = message {
+                return Err(closed(frame));
+            }
+            let Some(message) = received(&message, format) else {
+                continue;
             };
-            return match serde_json::from_str(&text)? {
-                FromServer::Welcome => Ok(Greeting::Welcome(Box::new(socket))),
+            return match FromServer::read(message)? {
+                FromServer::Welcome => Ok(Greeting::Welcome(Box::new(socket), format)),
                 FromServer::Refused { reason } => Ok(Greeting::Refused(reason)),
                 _ => bail!("the server did not answer the greeting"),
             };
@@ -89,6 +92,7 @@ pub(crate) async fn connect(
 
 pub(crate) async fn serve(
     socket: Socket,
+    format: Format,
     programs: &Arc<Programs>,
     children: &Children,
 ) -> anyhow::Result<Option<Refused>> {
@@ -105,12 +109,16 @@ pub(crate) async fn serve(
 
     let send = async {
         while let Some(message) = messages.recv().await {
-            let text = serde_json::to_string(&message)?;
-            if text.len() <= MAX_MESSAGE_BYTES {
-                timeout(SILENT_AFTER, sink.send(Message::text(text)))
+            let tool_call = match &message {
+                FromComputer::ToolRequest { call, .. } => Some(*call),
+                _ => None,
+            };
+            let frame = message.write(format)?;
+            if frame.len() <= MAX_MESSAGE_BYTES {
+                timeout(SILENT_AFTER, sink.send(to_send(frame)))
                     .await
                     .context("the server does not take messages")??;
-            } else if let FromComputer::ToolRequest { call, .. } = message {
+            } else if let Some(call) = tool_call {
                 tool_server.reply(call, TOO_LARGE, String::new());
             } else {
                 tracing::warn!("a message is too large and is left out");
@@ -124,12 +132,13 @@ pub(crate) async fn serve(
                 .await
                 .context("the server went silent")?
                 .context("the server closed the connection")??;
-            let text = match message {
-                Message::Text(text) => text,
-                Message::Close(frame) => return Err(closed(frame)),
-                _ => continue,
+            if let Message::Close(frame) = message {
+                return Err(closed(frame));
+            }
+            let Some(message) = received(&message, format) else {
+                continue;
             };
-            match serde_json::from_str(&text) {
+            match FromServer::read(message) {
                 Ok(FromServer::Voice { session, command }) => desk.voice(session, command),
                 Ok(FromServer::Request {
                     request,
@@ -158,6 +167,22 @@ async fn tell_changes(mut statuses: watch::Receiver<Option<Vec<ProgramStatus>>>,
             continue;
         };
         outbox.send(FromComputer::Programs { programs });
+    }
+}
+
+fn received(message: &Message, format: Format) -> Option<Received<'_>> {
+    let received = match message {
+        Message::Text(text) => Received::Text(text),
+        Message::Binary(bytes) => Received::Binary(bytes),
+        _ => return None,
+    };
+    Some(received).filter(|received| received.format() == format)
+}
+
+fn to_send(frame: Frame) -> Message {
+    match frame {
+        Frame::Text(text) => Message::text(text),
+        Frame::Binary(bytes) => Message::binary(bytes),
     }
 }
 

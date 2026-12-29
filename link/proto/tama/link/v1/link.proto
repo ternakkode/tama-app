@@ -1,0 +1,337 @@
+syntax = "proto3";
+
+package tama.link.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message FromComputer {
+  oneof message {
+    Hello hello = 1;
+    Programs programs = 2;
+    RequestAnswer answer = 3;
+    TurnEvent turn_event = 4;
+    TurnEnded turn_ended = 5;
+    ToolRequest tool_request = 6;
+    ComputerVoice voice = 7;
+  }
+}
+
+message FromServer {
+  oneof message {
+    Welcome welcome = 1;
+    ConnectionRefused refused = 2;
+    Request request = 3;
+    ToolReply tool_reply = 4;
+    ServerVoice voice = 5;
+  }
+}
+
+message Hello {
+  uint32 protocol = 1;
+  string app_version = 2;
+  repeated ProgramStatus programs = 3;
+}
+
+message Programs {
+  repeated ProgramStatus programs = 1;
+}
+
+message ProgramStatus {
+  Program program = 1;
+  ProgramState state = 2;
+  optional string version = 3;
+  repeated Model models = 4;
+}
+
+message Model {
+  string name = 1;
+  string label = 2;
+  string description = 3;
+  repeated string efforts = 4;
+}
+
+message RequestAnswer {
+  uint64 request = 1;
+  oneof answer {
+    Done done = 2;
+    SessionsRemoved removed = 3;
+    SessionOpened opened = 4;
+    TextJoined joined = 5;
+    ConversationShortened shortened = 6;
+    Outcome failed = 7;
+  }
+}
+
+message Done {}
+
+message SessionsRemoved {
+  repeated string left = 1;
+}
+
+message SessionOpened {
+  string session = 1;
+}
+
+message TextJoined {
+  optional bool joined = 1;
+}
+
+message ConversationShortened {
+  Context context = 1;
+}
+
+message TurnEvent {
+  uint64 turn = 1;
+  oneof event {
+    Alive alive = 2;
+    string text = 3;
+    string thinking = 4;
+    ToolStarted tool_started = 5;
+    ToolArguments tool_arguments = 6;
+    ToolFinished tool_finished = 7;
+    ToolRefused refused = 8;
+    Usage usage = 9;
+  }
+}
+
+message Alive {}
+
+message ToolStarted {
+  string call_id = 1;
+  string name = 2;
+  ToolOwner owner = 3;
+  string arguments_json = 4;
+}
+
+message ToolArguments {
+  string call_id = 1;
+  string arguments_json = 2;
+}
+
+message ToolFinished {
+  string call_id = 1;
+  string name = 2;
+  optional bool ok = 3;
+}
+
+message ToolRefused {
+  string tool = 1;
+  string request = 2;
+}
+
+message Usage {
+  repeated ModelUsage models = 1;
+  optional string cost_usd = 2;
+  Context context = 3;
+  optional bool shortened = 4;
+}
+
+message ModelUsage {
+  string model = 1;
+  optional uint64 new_input = 2;
+  optional uint64 reused_input = 3;
+  optional uint64 stored_for_reuse = 4;
+  optional uint64 output = 5;
+}
+
+message Context {
+  optional uint64 used_tokens = 1;
+  optional uint64 size_tokens = 2;
+}
+
+message TurnEnded {
+  uint64 turn = 1;
+  Outcome outcome = 2;
+}
+
+message Outcome {
+  oneof outcome {
+    Finished finished = 1;
+    Cancelled cancelled = 2;
+    UsageLimit usage_limit = 3;
+    SignInExpired sign_in_expired = 4;
+    ProviderError provider_error = 5;
+    CouldNotStart could_not_start = 6;
+    ProgramEnded program_ended = 7;
+  }
+}
+
+message Finished {}
+
+message Cancelled {}
+
+message UsageLimit {
+  google.protobuf.Timestamp resets_at = 1;
+}
+
+message SignInExpired {}
+
+message ProviderError {
+  ErrorKind error = 1;
+  string detail = 2;
+}
+
+message CouldNotStart {
+  string reason = 1;
+}
+
+message ProgramEnded {}
+
+message ToolRequest {
+  uint64 call = 1;
+  Program program = 2;
+  string session = 3;
+  string mcp_json = 4;
+}
+
+message ToolReply {
+  uint64 call = 1;
+  uint32 status = 2;
+  string mcp_json = 3;
+}
+
+message ComputerVoice {
+  uint64 session = 1;
+  oneof event {
+    VoiceAnswer answer = 2;
+    VoiceCall call = 3;
+    VoiceClosed closed = 4;
+  }
+}
+
+message VoiceAnswer {
+  string sdp = 1;
+}
+
+message VoiceCall {
+  uint64 call = 1;
+  string tool = 2;
+  string arguments_json = 3;
+}
+
+message VoiceClosed {}
+
+message ServerVoice {
+  uint64 session = 1;
+  oneof command {
+    VoiceStart start = 2;
+    VoiceHeartbeat heartbeat = 3;
+    VoiceReply reply = 4;
+    VoiceEnd end = 5;
+  }
+}
+
+message VoiceStart {
+  string sdp = 1;
+}
+
+message VoiceHeartbeat {}
+
+message VoiceReply {
+  uint64 call = 1;
+  string text = 2;
+}
+
+message VoiceEnd {}
+
+message Welcome {}
+
+message ConnectionRefused {
+  RefusedReason reason = 1;
+}
+
+message Request {
+  uint64 request = 1;
+  Program program = 2;
+  oneof ask {
+    OpenSession open_session = 3;
+    Prompt prompt = 4;
+    Join join = 5;
+    Cancel cancel = 6;
+    Shorten shorten = 7;
+    CloseSession close_session = 8;
+    RemoveSessions remove_sessions = 9;
+  }
+}
+
+message OpenSession {
+  optional string resume = 1;
+  string model = 2;
+  optional string effort = 3;
+  string instructions = 4;
+  Tools tools = 5;
+}
+
+message Prompt {
+  uint64 turn = 1;
+  string session = 2;
+  string text = 3;
+}
+
+message Join {
+  string session = 1;
+  string text = 2;
+}
+
+message Cancel {
+  string session = 1;
+}
+
+message Shorten {
+  string session = 1;
+}
+
+message CloseSession {
+  string session = 1;
+}
+
+message RemoveSessions {
+  repeated string sessions = 1;
+}
+
+enum Program {
+  PROGRAM_UNSPECIFIED = 0;
+  PROGRAM_CLAUDE = 1;
+  PROGRAM_CODEX = 2;
+  PROGRAM_GROK = 3;
+}
+
+enum ProgramState {
+  PROGRAM_STATE_UNSPECIFIED = 0;
+  PROGRAM_STATE_NOT_INSTALLED = 1;
+  PROGRAM_STATE_TOO_OLD = 2;
+  PROGRAM_STATE_SIGNED_OUT = 3;
+  PROGRAM_STATE_READY = 4;
+}
+
+enum RefusedReason {
+  REFUSED_REASON_UNSPECIFIED = 0;
+  REFUSED_REASON_UPDATE_APP = 1;
+  REFUSED_REASON_REMOVED = 2;
+}
+
+enum Tools {
+  TOOLS_UNSPECIFIED = 0;
+  TOOLS_TAMA = 1;
+  TOOLS_NONE = 2;
+}
+
+enum ToolOwner {
+  TOOL_OWNER_UNSPECIFIED = 0;
+  TOOL_OWNER_TAMA = 1;
+  TOOL_OWNER_PROVIDER = 2;
+}
+
+enum ErrorKind {
+  ERROR_KIND_UNSPECIFIED = 0;
+  ERROR_KIND_ACCOUNT = 1;
+  ERROR_KIND_MODEL_NOT_FOUND = 2;
+  ERROR_KIND_INVALID_REQUEST = 3;
+  ERROR_KIND_CONVERSATION_TOO_LONG = 4;
+  ERROR_KIND_CONTENT_REFUSED = 5;
+  ERROR_KIND_UNAVAILABLE = 6;
+  ERROR_KIND_FORBIDDEN_TOOL = 7;
+  ERROR_KIND_PROTOCOL = 8;
+  ERROR_KIND_SESSION_BUSY = 9;
+  ERROR_KIND_OTHER = 10;
+}

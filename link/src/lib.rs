@@ -1,9 +1,16 @@
+mod format;
+mod proto;
+
 use std::fmt;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL: u32 = 3;
+pub use format::{Format, Frame, Received, Unreadable};
+
+pub const JSON_PROTOCOL: u32 = 3;
+pub const PROTOCOL: u32 = 4;
+pub const PROTOCOLS_HEADER: &str = "tama-link-protocols";
 pub const SESSION_NOT_OPEN: &str = "the session is not open";
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 pub const REMOVED_AT_ONCE_MAX: usize = 1000;
