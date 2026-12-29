@@ -64,7 +64,7 @@ pub(crate) async fn connect(
         let hello = FromComputer::Hello {
             protocol: PROTOCOL,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
-            programs: programs.statuses().borrow().clone(),
+            programs: programs.statuses().borrow().clone().unwrap_or_default(),
         };
         socket
             .send(Message::text(serde_json::to_string(&hello)?))
@@ -151,10 +151,12 @@ pub(crate) async fn serve(
     }
 }
 
-async fn tell_changes(mut statuses: watch::Receiver<Vec<ProgramStatus>>, outbox: Outbox) {
+async fn tell_changes(mut statuses: watch::Receiver<Option<Vec<ProgramStatus>>>, outbox: Outbox) {
     statuses.mark_changed();
     while statuses.changed().await.is_ok() {
-        let programs = statuses.borrow_and_update().clone();
+        let Some(programs) = statuses.borrow_and_update().clone() else {
+            continue;
+        };
         outbox.send(FromComputer::Programs { programs });
     }
 }

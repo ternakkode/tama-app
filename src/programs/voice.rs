@@ -98,7 +98,7 @@ impl Call {
     async fn open(programs: &Programs, children: &Children, sdp: String) -> Option<Self> {
         let model = {
             let statuses = programs.statuses.borrow();
-            let status = statuses.iter().find(|status| {
+            let status = statuses.as_ref()?.iter().find(|status| {
                 status.program == Program::Codex && status.state == ProgramState::Ready
             })?;
             if parse_version(status.version.as_deref()?)?.1 < (0, 180, 0) {

@@ -31,8 +31,8 @@ Every message is one JSON object in a text frame of at most 8 MiB, told apart by
 
 | `type` | What it holds |
 |---|---|
-| `hello` | First message: `protocol`, `app_version` and `programs` |
-| `programs` | `programs` again, at each change. For each program: `program` (`claude`, `codex`, `grok`), `state` (`not_installed`, `too_old`, `signed_out`, `ready`), `version`, and `models` with `name`, `label`, `description` and `efforts` |
+| `hello` | First message: `protocol`, `app_version` and `programs`. After the first check the list can be empty if no program answered |
+| `programs` | `programs` again, at each change. For each program with a known status: `program` (`claude`, `codex`, `grok`), `state` (`not_installed`, `too_old`, `signed_out`, `ready`), `version`, and `models` with `name`, `label`, `description` and `efforts` |
 | `voice` | A voice `session` number and an `event` as below |
 | `answer` | The answer to a request, with its number `request` |
 | `turn_event` | A piece of the reply to the prompt with the number `turn` |

@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL: u32 = 3;
+pub const SESSION_NOT_OPEN: &str = "the session is not open";
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 pub const REMOVED_AT_ONCE_MAX: usize = 1000;
 pub const PING_EVERY_SECONDS: u64 = 20;
