@@ -11,8 +11,6 @@ use crate::mask::mask;
 use crate::programs::{Driver, Opened, Process, Step, provider_error};
 use crate::tool_server::Pass;
 
-pub(crate) const NOT_OPEN: &str = "the session is not open";
-
 const IDLE_LIMIT: Duration = Duration::from_secs(10 * 60);
 const CANCEL_LIMIT: Duration = Duration::from_secs(10);
 const TOOLS_LIMIT: Duration = Duration::from_secs(15);
@@ -394,14 +392,13 @@ impl Work {
 pub(crate) fn refuse(order: Order, outbox: &Outbox) {
     match order {
         Order::Prompt { request, .. } | Order::Shorten { request } => {
-            outbox.fail(request, not_open());
+            outbox.fail(
+                request,
+                provider_error(ErrorKind::InvalidRequest, tama_agent_link::SESSION_NOT_OPEN),
+            );
         }
         Order::Join { request, .. } => outbox.answer(request, Answer::Joined { joined: false }),
         Order::Cancel { request } => outbox.answer(request, Answer::Done),
         Order::Close { closed } => drop(closed.send(())),
     }
-}
-
-fn not_open() -> Outcome {
-    provider_error(ErrorKind::InvalidRequest, NOT_OPEN)
 }

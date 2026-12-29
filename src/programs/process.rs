@@ -46,13 +46,7 @@ impl Children {
     }
 
     pub(crate) fn spawn(&self, work: impl Future<Output = ()> + Send + 'static) {
-        let stop = self.stop.clone();
-        self.tasks.spawn(async move {
-            tokio::select! {
-                () = stop.cancelled() => {}
-                () = work => {}
-            }
-        });
+        self.tasks.spawn(until(self.stop.clone(), work));
     }
 
     pub(crate) fn spawn_until_done(&self, work: impl Future<Output = ()> + Send + 'static) {

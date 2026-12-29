@@ -46,7 +46,7 @@ fn oldest_supported(program: Program) -> Version {
 pub(crate) struct Programs {
     folders: Folders,
     children: Children,
-    statuses: watch::Sender<Vec<ProgramStatus>>,
+    statuses: watch::Sender<Option<Vec<ProgramStatus>>>,
 }
 
 #[derive(PartialEq)]
@@ -61,16 +61,16 @@ impl Programs {
         Self {
             folders,
             children,
-            statuses: watch::Sender::new(Vec::new()),
+            statuses: watch::Sender::new(None),
         }
     }
 
-    pub(crate) fn statuses(&self) -> watch::Receiver<Vec<ProgramStatus>> {
+    pub(crate) fn statuses(&self) -> watch::Receiver<Option<Vec<ProgramStatus>>> {
         self.statuses.subscribe()
     }
 
     pub(crate) fn offers(&self, program: Program, model: &str, effort: Option<&str>) -> bool {
-        self.statuses.borrow().iter().any(|status| {
+        self.statuses.borrow().iter().flatten().any(|status| {
             status.program == program
                 && status.state == ProgramState::Ready
                 && status.models.iter().any(|offered| {
@@ -82,22 +82,34 @@ impl Programs {
     }
 
     pub(crate) async fn check_all(&self) -> bool {
-        let checks = join_all(Program::ALL.map(|program| self.check_or_keep(program))).await;
-        let all_told = checks.iter().all(|(_, told)| *told);
+        let checks = join_all(Program::ALL.map(|program| self.check(program))).await;
+        let all_told = checks.iter().all(Option::is_some);
         self.statuses.send_if_modified(|known| {
-            let checked = checks.into_iter().map(|(status, _)| status);
-            let statuses: Vec<_> = checked.map(|status| self.unless_refused(status)).collect();
-            let changed = *known != statuses;
-            *known = statuses;
+            let statuses: Vec<_> = Program::ALL
+                .into_iter()
+                .zip(checks)
+                .filter_map(|(program, checked)| {
+                    checked.or_else(|| {
+                        known
+                            .as_ref()?
+                            .iter()
+                            .find(|status| status.program == program)
+                            .cloned()
+                    })
+                })
+                .map(|status| self.unless_refused(status))
+                .collect();
+            let changed = known.as_ref() != Some(&statuses);
+            *known = Some(statuses);
             changed
         });
         all_told
     }
 
     pub(crate) async fn keep_checked(&self) {
-        let mut seen = Program::ALL.map(|program| self.trace(program));
         let mut retry = CHECK_AGAIN;
         let mut due = Instant::now();
+        let mut seen = None;
         loop {
             let traces = Program::ALL.map(|program| self.trace(program));
             if due <= Instant::now() {
@@ -109,15 +121,17 @@ impl Programs {
                     std::mem::replace(&mut retry, longer)
                 };
                 due = Instant::now() + wait;
-            } else {
-                let changed = (Program::ALL.into_iter().zip(seen.iter().zip(&traces)))
+            } else if let Some(previous) = seen {
+                let changed = Program::ALL
+                    .into_iter()
+                    .zip(std::iter::zip(&previous, &traces))
                     .filter(|(_, (old, new))| old != new)
                     .map(|(program, _)| self.check_one(program));
                 if !join_all(changed).await.into_iter().all(|told| told) {
                     due = due.min(Instant::now() + CHECK_AGAIN);
                 }
             }
-            seen = traces;
+            seen = Some(traces);
             tokio::time::sleep(LOOK_EVERY).await;
         }
     }
@@ -134,6 +148,7 @@ impl Programs {
         self.statuses.send_if_modified(|known| {
             let mut ready = known
                 .iter_mut()
+                .flatten()
                 .filter(|known| known.program == program && known.state == ProgramState::Ready);
             ready.next().map(sign_out).is_some()
         });
@@ -201,23 +216,23 @@ impl Programs {
     }
 
     async fn check_one(&self, program: Program) -> bool {
-        let (status, told) = self.check_or_keep(program).await;
-        self.statuses.send_if_modified(|known| {
-            let status = self.unless_refused(status);
-            let known = known.iter_mut().find(|known| known.program == program);
-            known.is_some_and(|known| std::mem::replace(known, status.clone()) != status)
-        });
-        told
-    }
-
-    async fn check_or_keep(&self, program: Program) -> (ProgramStatus, bool) {
-        let guess = match self.check(program).await {
-            Ok(status) => return (status, true),
-            Err(guess) => guess,
+        let Some(status) = self.check(program).await else {
+            return false;
         };
-        let known = self.statuses.borrow();
-        let known = known.iter().find(|known| known.program == program);
-        (known.cloned().unwrap_or(guess), false)
+        self.statuses.send_if_modified(|known| {
+            let known = known.get_or_insert_default();
+            let status = self.unless_refused(status);
+            if let Some(old) = known.iter_mut().find(|old| old.program == program) {
+                if *old == status {
+                    return false;
+                }
+                *old = status;
+            } else {
+                known.push(status);
+            }
+            true
+        });
+        true
     }
 
     fn trace(&self, program: Program) -> Trace {
@@ -230,23 +245,26 @@ impl Programs {
         }
     }
 
-    async fn check(&self, program: Program) -> Result<ProgramStatus, ProgramStatus> {
+    async fn check(&self, program: Program) -> Option<ProgramStatus> {
         let mut status = ProgramStatus {
             program,
             state: ProgramState::NotInstalled,
             version: None,
             models: Vec::new(),
         };
-        let Ok(launch) = Launch::of(program, &self.folders) else {
-            return Ok(status);
+        let launch = match Launch::installed(program, &self.folders) {
+            Ok(Some(launch)) => launch,
+            Ok(None) => return Some(status),
+            Err(error) => {
+                tracing::warn!(%program, error = mask(&format!("{error:#}")), "cannot prepare program folders");
+                return None;
+            }
         };
-        let Some((shown, version)) = version(&launch, &self.children).await else {
-            return Err(status);
-        };
+        let (shown, version) = version(&launch, &self.children).await?;
         status.version = Some(shown);
         if version < oldest_supported(program) {
             status.state = ProgramState::TooOld;
-            return Ok(status);
+            return Some(status);
         }
         status.state = ProgramState::SignedOut;
         let models = timeout(ANSWER_LIMIT, async {
@@ -261,16 +279,16 @@ impl Programs {
                 status.state = ProgramState::Ready;
                 status.models = models.into_iter().filter(is_plain).collect();
                 self.check_refusal(program, &status.models).await;
-                Ok(status)
+                Some(status)
             }
-            Ok(Ok(None)) => Ok(status),
+            Ok(Ok(None)) => Some(status),
             Ok(Err(outcome)) => {
                 tracing::warn!(%program, outcome = ?crate::mask::outcome(outcome), "cannot check a program");
-                Err(status)
+                None
             }
             Err(_) => {
                 tracing::warn!(%program, "a program did not answer a check");
-                Err(status)
+                None
             }
         }
     }

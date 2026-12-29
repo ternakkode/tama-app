@@ -142,7 +142,7 @@ impl Agent {
 
     pub async fn status(&self) -> anyhow::Result<Status> {
         let children = Children::default();
-        let programs = self.programs(children.clone());
+        let programs = Programs::new(self.folders.clone(), children.clone());
         programs.check_all().await;
         children.stop().await;
         let connection = self.folders.connection()?;
@@ -150,7 +150,7 @@ impl Agent {
             Some(connection) => server::this_computer(connection).await?,
             None => None,
         };
-        let programs = programs.statuses().borrow().clone();
+        let programs = programs.statuses().borrow().clone().unwrap_or_default();
         Ok(Status {
             server: connection.map(|connection| connection.server),
             computer: computer.map(|computer| computer.name),
@@ -187,7 +187,7 @@ impl Agent {
             self.folders.program(program)?.empty()?;
         }
 
-        let programs = Arc::new(self.programs(self.children.clone()));
+        let programs = Arc::new(Programs::new(self.folders.clone(), self.children.clone()));
         tokio::select! {
             () = stop => {}
             () = programs.keep_checked() => {}
@@ -252,7 +252,7 @@ impl Agent {
         let mut wait = FIRST_WAIT;
         loop {
             self.show_link(Link::Connecting);
-            let _ = statuses.wait_for(|statuses| !statuses.is_empty()).await;
+            let _ = statuses.wait_for(Option::is_some).await;
             let started = Instant::now();
             let ended = self.connected_once(connection, programs, children).await;
             match ended {
@@ -266,7 +266,7 @@ impl Agent {
                 wait = FIRST_WAIT;
             }
             self.show_link(Link::Waiting);
-            sleep(wait + jitter(wait)).await;
+            sleep((wait + jitter(wait)).min(LONGEST_WAIT)).await;
             wait = (wait * 2).min(LONGEST_WAIT);
         }
     }
@@ -291,8 +291,11 @@ impl Agent {
 
     async fn show_programs(&self, programs: &Programs) {
         let mut statuses = programs.statuses();
+        statuses.mark_changed();
         while statuses.changed().await.is_ok() {
-            let programs = statuses.borrow_and_update().clone();
+            let Some(programs) = statuses.borrow_and_update().clone() else {
+                continue;
+            };
             self.state.send_modify(|state| state.programs = programs);
         }
     }
@@ -303,10 +306,6 @@ impl Agent {
             state.link = link;
             changed
         });
-    }
-
-    fn programs(&self, children: Children) -> Programs {
-        Programs::new(self.folders.clone(), children)
     }
 }
 

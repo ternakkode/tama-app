@@ -69,11 +69,18 @@ pub(crate) struct Launch {
 
 impl Launch {
     pub(crate) fn of(program: Program, folders: &Folders) -> anyhow::Result<Self> {
-        Ok(Self {
+        Self::installed(program, folders)?.context("the program is not installed")
+    }
+
+    pub(super) fn installed(program: Program, folders: &Folders) -> anyhow::Result<Option<Self>> {
+        let Some(file) = find(program) else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
             program,
-            file: find(program).context("the program is not installed")?,
+            file,
             folders: folders.program(program)?,
-        })
+        }))
     }
 
     pub(super) fn command(&self) -> Command {
