@@ -3,7 +3,7 @@ use std::sync::mpsc::Receiver;
 
 use tokio::sync::mpsc::UnboundedSender;
 use tray_icon::menu::{
-    CheckMenuItem, IsMenuItem, Menu as NativeMenu, MenuEvent, MenuItem, MenuItemKind,
+    CheckMenuItem, IsMenuItem, Menu as NativeMenu, MenuEvent, MenuId, MenuItem, MenuItemKind,
     PredefinedMenuItem,
 };
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
@@ -17,8 +17,15 @@ use crate::icon::icon;
 use crate::menu::{Menu, Row, Wish};
 use crate::message;
 
+enum Happened {
+    Change(Change),
+    Press(MenuId),
+    NoMoreChanges,
+}
+
 struct Screen {
     tray: Option<Tray>,
+    pressed: UnboundedSender<Wish>,
     ended: anyhow::Result<()>,
 }
 
@@ -43,12 +50,6 @@ pub async fn desktop_ended() {
 }
 
 pub fn run(changes: Receiver<Change>, pressed: UnboundedSender<Wish>) -> anyhow::Result<()> {
-    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
-        if let Ok(wish) = serde_json::from_str(&event.id.0) {
-            let _ = pressed.send(wish);
-        }
-    })));
-
     let mut events = EventLoop::with_user_event();
     #[cfg(target_os = "macos")]
     {
@@ -59,31 +60,37 @@ pub fn run(changes: Receiver<Change>, pressed: UnboundedSender<Wish>) -> anyhow:
     }
     let events = events.build()?;
     let proxy = events.create_proxy();
+    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
+        let _ = proxy.send_event(Happened::Press(event.id));
+    })));
+    let proxy = events.create_proxy();
     std::thread::spawn(move || {
         for change in changes {
-            if proxy.send_event(Some(change)).is_err() {
+            if proxy.send_event(Happened::Change(change)).is_err() {
                 return;
             }
         }
-        let _ = proxy.send_event(None);
+        let _ = proxy.send_event(Happened::NoMoreChanges);
     });
     let mut screen = Screen {
         tray: None,
+        pressed,
         ended: Ok(()),
     };
     events.run_app(&mut screen)?;
     screen.ended
 }
 
-impl ApplicationHandler<Option<Change>> for Screen {
+impl ApplicationHandler<Happened> for Screen {
     fn resumed(&mut self, _: &ActiveEventLoop) {}
 
     fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, change: Option<Change>) {
-        match change {
-            Some(change) => self.ended = self.take(change),
-            None => event_loop.exit(),
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, happened: Happened) {
+        match happened {
+            Happened::Change(change) => self.ended = self.take(change),
+            Happened::Press(id) => self.press(&id),
+            Happened::NoMoreChanges => event_loop.exit(),
         }
         if self.ended.is_err() {
             event_loop.exit();
@@ -100,6 +107,13 @@ impl Screen {
         }
         Ok(())
     }
+
+    fn press(&self, id: &MenuId) {
+        let mut rows = self.tray.iter().flat_map(|tray| &tray.rows);
+        if let Some(shown) = rows.find(|shown| shown.item.id() == id) {
+            let _ = self.pressed.send(shown.row.wish);
+        }
+    }
 }
 
 impl Tray {
@@ -113,7 +127,7 @@ impl Tray {
                 place += 1;
             }
             for row in group {
-                let shown = Shown::new(place, row)?;
+                let shown = Shown::new(place, row);
                 native.append(shown.item.as_ref())?;
                 rows.push(shown);
                 place += 1;
@@ -140,7 +154,7 @@ impl Tray {
         for (shown, row) in self.rows.iter_mut().zip(menu.into_iter().flatten()) {
             if shown.row != row {
                 self.menu.remove_at(shown.place);
-                *shown = Shown::new(shown.place, row)?;
+                *shown = Shown::new(shown.place, row);
                 self.menu.insert(shown.item.as_ref(), shown.place)?;
             } else if let MenuItemKind::Check(item) = shown.item.kind() {
                 item.set_checked(row.checked == Some(true));
@@ -151,12 +165,11 @@ impl Tray {
 }
 
 impl Shown {
-    fn new(place: usize, row: Row) -> anyhow::Result<Self> {
-        let id = serde_json::to_string(&row.wish)?;
+    fn new(place: usize, row: Row) -> Self {
         let item: Box<dyn IsMenuItem> = match row.checked {
-            Some(checked) => Box::new(CheckMenuItem::with_id(id, &row.text, true, checked, None)),
-            None => Box::new(MenuItem::with_id(id, &row.text, true, None)),
+            Some(checked) => Box::new(CheckMenuItem::new(&row.text, true, checked, None)),
+            None => Box::new(MenuItem::new(&row.text, true, None)),
         };
-        Ok(Self { place, row, item })
+        Self { place, row, item }
     }
 }

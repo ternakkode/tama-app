@@ -1,14 +1,13 @@
-use serde::{Deserialize, Serialize};
 use tama_agent::{Link, Program, ProgramState, Refused, State};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Job {
     Connect,
     Disconnect,
     SignIn(Program),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wish {
     Run(Job),
     Install(Program),
