@@ -62,10 +62,13 @@ impl Folders {
         match fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map(Some)
-                .with_context(|| format!("cannot read {}", path.display())),
+                .map_err(anyhow::Error::from),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error).with_context(|| format!("cannot read {}", path.display())),
+            Err(error) => Err(error.into()),
         }
+        .map_err(|error| {
+            anyhow::Error::msg(mask(&format!("cannot read {}: {error}", path.display())))
+        })
     }
 
     pub(crate) fn save_connection(&self, connection: &Connection) -> anyhow::Result<()> {
