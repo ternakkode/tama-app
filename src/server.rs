@@ -5,9 +5,10 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use reqwest::{Client, RequestBuilder, Response, StatusCode, redirect};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tama_agent_link::calls::{
-    ACCEPTED, CallRefused, ClaimedComputer, Computer as ComputerMessage, Message, PROTOBUF,
+    ACCEPTED, CallRefused, ClaimComputer, ClaimedComputer, Computer as ComputerMessage, Message,
+    PROTOBUF,
 };
 use url::{Host, Url};
 use uuid::Uuid;
@@ -81,9 +82,14 @@ fn page(server: &Url, path: &str) -> Url {
 }
 
 pub(crate) async fn claim(server: &Url, grant: &str, verifier: &str) -> anyhow::Result<Connection> {
+    let approval = ClaimComputer {
+        grant: Some(grant.to_owned()),
+        verifier: Some(verifier.to_owned()),
+    };
     let request = client()?
         .post(server.join("/v1/computers/claim")?)
-        .json(&json!({"grant": grant, "verifier": verifier}));
+        .header(CONTENT_TYPE, PROTOBUF)
+        .body(approval.encode_to_vec());
     let response = send(request)
         .await?
         .context("the server did not accept the approval")?;

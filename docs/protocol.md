@@ -16,7 +16,7 @@ The approval can only reach the computer whose browser gave it. So a link that s
 
 | Request | What it does |
 |---|---|
-| `POST /v1/computers/claim` | `{ "grant", "verifier" }` for `{ "computer_id", "token" }`. The grant and the verifier are the proof |
+| `POST /v1/computers/claim` | `grant` and `verifier` for `computer_id` and `token`. The grant and the verifier are the proof |
 | `GET /v1/computers/self` | With `Authorization: Bearer <token>`: how this computer is listed. The app reads `name` |
 | `DELETE /v1/computers/self` | Removes this computer. The token stops at once |
 | `GET /v1/computers/link` | The WebSocket connection below. `401` means that the computer was removed |
@@ -26,8 +26,8 @@ The token works on the last three only.
 The messages of the first three are in [`computers.proto`](../link/proto/tama/link/v1/computers.proto). The app asks for Protobuf (`Accept: application/protobuf, application/json;q=0.5`) and
 reads each answer by its `Content-Type`, because an older server answers in JSON. A refusal is a `CallRefused`, or `{ "error": { "code", "message" } }` in JSON.
 
-**The app still sends `grant` and `verifier` as JSON.** An older server cannot read them in Protobuf, and the app never sends a grant twice to find out. The app sends them in Protobuf only
-from a release that comes after a server which reads both has been live for one release.
+**The app sends `grant` and `verifier` in Protobuf**, as a `ClaimComputer`. Version 0.4.0 and older send JSON, and the server reads both. A server that reads only JSON refuses the Protobuf
+one, and the grant is not used up. The app never sends a grant twice to find out, so release it only after a server that reads both has been live for one release.
 
 ## The connection
 
