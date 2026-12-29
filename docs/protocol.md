@@ -50,7 +50,7 @@ So an app from before Protobuf still works with a newer server, and the app work
   the app leaves the message out.
 - **An id, a count or a part that must be there and is not makes the message unreadable too**, so a missing count never counts as 0. A missing text reads as an empty one.
 - **The lists in one Protobuf message** (programs, models, sessions, usage) take at most 512 KiB, `LISTS_MAX_BYTES`. An empty item has 2 bytes in the message and about 100 in memory, so 8 MiB of
-  them would take hundreds of MB. More is unreadable, and is refused before anything is decoded.
+  them would take hundreds of MB. More is unreadable, and is refused before anything is decoded. The app reports at most a quarter of that as the models of one program, and leaves out the rest.
 - A time is a `google.protobuf.Timestamp`. `cost_usd` is a decimal number as text, without an exponent.
 
 ### JSON that stays

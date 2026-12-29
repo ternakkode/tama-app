@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::future::join_all;
 use regex::Regex;
-use tama_agent_link::{Model, Outcome, Program, ProgramState, ProgramStatus};
+use tama_agent_link::{LISTS_MAX_BYTES, Model, Outcome, Program, ProgramState, ProgramStatus};
 use tokio::sync::watch;
 use tokio::time::{Instant, timeout};
 
@@ -32,6 +32,8 @@ const CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
 const CHECK_AGAIN: Duration = Duration::from_secs(30);
 const VERSION_LIMIT: Duration = Duration::from_secs(20);
 const ANSWER_LIMIT: Duration = Duration::from_secs(60);
+const MODELS_MAX_BYTES: usize = LISTS_MAX_BYTES / 4;
+const FIELD_BYTES: usize = 8;
 
 type Version = (u32, u32, u32);
 
@@ -277,7 +279,7 @@ impl Programs {
         match models.await {
             Ok(Ok(Some(models))) => {
                 status.state = ProgramState::Ready;
-                status.models = models.into_iter().filter(is_plain).collect();
+                status.models = reported(models);
                 self.check_refusal(program, &status.models).await;
                 Some(status)
             }
@@ -397,6 +399,20 @@ fn parse_version(text: &str) -> Option<(String, Version)> {
     let found = numbers.captures(text)?;
     let number = |index: usize| found[index].parse().ok();
     Some((found[0].to_owned(), (number(1)?, number(2)?, number(3)?)))
+}
+
+fn reported(models: Vec<Model>) -> Vec<Model> {
+    let mut bytes = 0;
+    models
+        .into_iter()
+        .filter(is_plain)
+        .take_while(|model| {
+            let texts = [&model.name, &model.label, &model.description];
+            let texts = texts.into_iter().chain(&model.efforts);
+            bytes += FIELD_BYTES + texts.map(|text| text.len() + FIELD_BYTES).sum::<usize>();
+            bytes <= MODELS_MAX_BYTES
+        })
+        .collect()
 }
 
 fn is_plain(model: &Model) -> bool {
