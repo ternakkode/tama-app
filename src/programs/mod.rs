@@ -8,7 +8,7 @@ mod process;
 mod rpc;
 pub(crate) mod voice;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use futures_util::future::join_all;
@@ -23,7 +23,7 @@ pub(crate) use driver::{
 pub(crate) use launch::Launch;
 pub(crate) use process::{Children, Process, finish};
 
-use crate::folders::{Folders, delete, write_private};
+use crate::folders::{Folders, delete, folders_in, write_private};
 use crate::mask::{self, mask};
 use crate::tool_server::Pass;
 
@@ -68,7 +68,6 @@ pub(crate) async fn watch_programs(
     mut statuses: watch::Receiver<Option<Vec<ProgramStatus>>>,
     publish: impl Fn(Vec<ProgramStatus>),
 ) {
-    statuses.mark_changed();
     while statuses.changed().await.is_ok() {
         let Some(programs) = statuses.borrow_and_update().clone() else {
             continue;
@@ -132,7 +131,8 @@ impl Programs {
         let mut due = Instant::now();
         let mut seen = None;
         loop {
-            let traces = Program::ALL.map(|program| self.trace(program));
+            let folders = find::folders();
+            let traces = Program::ALL.map(|program| self.trace(program, &folders));
             if due <= Instant::now() {
                 let wait = if self.check_all().await {
                     retry = CHECK_AGAIN;
@@ -256,13 +256,21 @@ impl Programs {
         true
     }
 
-    fn trace(&self, program: Program) -> Trace {
-        let changed = |file: &Path| file.metadata().and_then(|facts| facts.modified()).ok();
-        let file = find::find(program);
+    fn trace(&self, program: Program, folders: &[PathBuf]) -> Trace {
+        let (file, changed) = find::find_in(folders, program)
+            .map_or((None, None), |(file, facts)| {
+                (Some(file), facts.modified().ok())
+            });
+        let signed_in = self
+            .folders
+            .sign_in_mark(program)
+            .metadata()
+            .and_then(|facts| facts.modified())
+            .ok();
         Trace {
-            changed: file.as_deref().and_then(changed),
-            signed_in: changed(&self.folders.sign_in_mark(program)),
             file,
+            changed,
+            signed_in,
         }
     }
 
@@ -361,9 +369,9 @@ impl Programs {
         children: &Children,
     ) -> Result<Removal, Outcome> {
         let folders = self.folders.program(program).map_err(cannot_start)?;
-        let remove = match program {
-            Program::Claude => claude::remove,
-            Program::Grok => grok::remove,
+        let (root, remove) = match program {
+            Program::Claude => ("projects", claude::remove as fn(&[PathBuf], &str) -> _),
+            Program::Grok => ("sessions", grok::remove as fn(&[PathBuf], &str) -> _),
             Program::Codex => {
                 if !folders.settings.join("sessions").exists() {
                     return Ok(Removal::default());
@@ -372,17 +380,38 @@ impl Programs {
                 return codex::remove(&launch, sessions, children).await;
             }
         };
+        let root = folders.settings.join(root);
+        let roots = folders_in(&root).map_err(cannot_start)?;
         let mut removal = Removal::default();
-        for session in sessions {
-            if let Err(error) = remove(&folders.settings, session) {
-                removal
-                    .first_error
-                    .get_or_insert_with(|| cannot_start(error));
-                removal.left.push(session.clone());
+        let mut remove_from = |roots: &[PathBuf]| {
+            for session in sessions {
+                if let Err(error) = remove(roots, session) {
+                    removal
+                        .first_error
+                        .get_or_insert_with(|| cannot_start(error));
+                    if !removal.left.contains(session) {
+                        removal.left.push(session.clone());
+                    }
+                }
             }
-        }
+        };
+        remove_from(&roots);
+        let roots = if sessions.len() > 1 {
+            let current = folders_in(&root).map_err(cannot_start)?;
+            let added: Vec<_> = current
+                .iter()
+                .filter(|path| !roots.contains(path))
+                .cloned()
+                .collect();
+            if !added.is_empty() {
+                remove_from(&added);
+            }
+            current
+        } else {
+            roots
+        };
         if program == Program::Grok
-            && let Err(error) = grok::remove_shared(&folders.settings)
+            && let Err(error) = grok::remove_shared(&folders.settings, &roots)
         {
             tracing::warn!(
                 error = mask(&format!("{error:#}")),

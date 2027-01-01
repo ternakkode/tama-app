@@ -64,6 +64,31 @@ impl Frame {
 }
 
 impl Received<'_> {
+    pub fn read_hello(self) -> Result<Option<FromComputer>, Unreadable> {
+        let message = match self {
+            Self::Text(_) => {
+                if self.protocol()? != self.format().protocol() {
+                    return Ok(None);
+                }
+                FromComputer::read(self)?
+            }
+            Self::Binary(bytes) => {
+                let sent = FromComputer::decode(bytes)?;
+                let Some(proto::from_computer::Message::Hello(hello)) = &sent.message else {
+                    return Err(Unreadable::Field("hello"));
+                };
+                if hello.protocol != self.format().protocol() {
+                    return Ok(None);
+                }
+                sent.try_into()?
+            }
+        };
+        if !matches!(message, FromComputer::Hello { .. }) {
+            return Err(Unreadable::Field("hello"));
+        }
+        Ok(Some(message))
+    }
+
     pub fn format(self) -> Format {
         match self {
             Self::Text(_) => Format::Json,

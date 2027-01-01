@@ -4,10 +4,11 @@ use std::time::Duration;
 use anyhow::{Context as _, anyhow, bail};
 use futures_util::{SinkExt as _, StreamExt as _};
 use tama_agent_link::{
-    Format, Frame, FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOLS_HEADER, Received,
-    Refused, SILENT_AFTER_SECONDS,
+    Format, Frame, FromComputer, FromServer, MAX_MESSAGE_BYTES, PROTOCOLS_HEADER, ProgramStatus,
+    Received, Refused, SILENT_AFTER_SECONDS,
 };
 use tokio::net::TcpStream;
+use tokio::sync::watch;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode, header};
@@ -33,7 +34,7 @@ pub(crate) enum Greeting {
 
 pub(crate) async fn connect(
     connection: &Connection,
-    programs: &Programs,
+    statuses: &mut watch::Receiver<Option<Vec<ProgramStatus>>>,
 ) -> anyhow::Result<Greeting> {
     let mut address = connection.server.join("/v1/computers/link")?;
     let scheme = if address.scheme() == "http" {
@@ -66,7 +67,7 @@ pub(crate) async fn connect(
         let hello = FromComputer::Hello {
             protocol: format.protocol(),
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
-            programs: programs.statuses().borrow().clone().unwrap_or_default(),
+            programs: statuses.borrow_and_update().clone().unwrap_or_default(),
         };
         socket.send(to_send(hello.write(format)?)).await?;
         while let Some(message) = socket.next().await {
@@ -93,6 +94,7 @@ pub(crate) async fn serve(
     socket: Socket,
     format: Format,
     programs: &Arc<Programs>,
+    statuses: watch::Receiver<Option<Vec<ProgramStatus>>>,
     children: &Children,
 ) -> anyhow::Result<Option<Refused>> {
     let (outbox, mut messages) = Outbox::new();
@@ -103,7 +105,7 @@ pub(crate) async fn serve(
         tool_server.clone(),
         outbox.clone(),
     );
-    children.spawn(watch_programs(programs.statuses(), move |programs| {
+    children.spawn(watch_programs(statuses, move |programs| {
         outbox.send(FromComputer::Programs { programs });
     }));
     let (mut sink, mut stream) = socket.split();

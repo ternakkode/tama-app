@@ -183,10 +183,11 @@ impl Updates {
             verifier.update(&chunk);
             file.write_all(&chunk)?;
         }
-        file.sync_all()?;
         verifier
             .finalize()
-            .context("the package is not the one that was signed")
+            .context("the package is not the one that was signed")?;
+        file.sync_all()?;
+        Ok(())
     }
 
     async fn get(&self, name: &str) -> reqwest::Result<Response> {

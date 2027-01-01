@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use tama_agent_link::{Context, ErrorKind, Model, ModelUsage, Outcome, ToolOwner};
@@ -187,8 +187,8 @@ pub(super) async fn open(
     })
 }
 
-pub(super) fn remove(settings: &Path, session: &str) -> anyhow::Result<()> {
-    for folder in folders_in(&settings.join("sessions"))? {
+pub(super) fn remove(roots: &[PathBuf], session: &str) -> anyhow::Result<()> {
+    for folder in roots {
         let own = folder.join(session);
         for sub_agent in folders_in(&own.join("subagents"))? {
             if let Some(sub_agent) = sub_agent.file_name() {
@@ -200,8 +200,8 @@ pub(super) fn remove(settings: &Path, session: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(super) fn remove_shared(settings: &Path) -> anyhow::Result<()> {
-    for folder in folders_in(&settings.join("sessions"))? {
+pub(super) fn remove_shared(settings: &Path, roots: &[PathBuf]) -> anyhow::Result<()> {
+    for folder in roots {
         delete(&folder.join("prompt_history.jsonl"))?;
     }
     delete(&settings.join("logs"))

@@ -32,7 +32,8 @@ Connect. A computer's name often holds your own, such as "Anna's MacBook".
 **While you are connected:**
 
 - The app's version. For Claude Code, Codex and Grok each: whether it is installed and signed in, its version, and the models
-  that your account offers. If a check fails, the app keeps the last known status or waits for a successful check before reporting that program.
+  that your account offers. The app sends this status when it connects and whenever it changes. If a check fails, the app keeps the last
+  known status or waits for a successful check before reporting that program.
 - **All that a bot writes**: its replies, its thinking, and what it asks of its tools, such as the words of a web search. The app passes
   this on as it is.
 - How many tokens a reply used, what Claude Code says that it cost, how full the conversation is, and when a used-up limit ends.

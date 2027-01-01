@@ -1,5 +1,6 @@
 use std::env;
 use std::ffi::OsString;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
 use tama_agent_link::Program;
@@ -11,10 +12,15 @@ const ENDINGS: &[&str] = if cfg!(windows) {
 };
 
 pub(super) fn find(program: Program) -> Option<PathBuf> {
-    folders().into_iter().find_map(|folder| {
+    find_in(&folders(), program).map(|(file, _)| file)
+}
+
+pub(super) fn find_in(folders: &[PathBuf], program: Program) -> Option<(PathBuf, Metadata)> {
+    folders.iter().find_map(|folder| {
         ENDINGS.iter().find_map(|ending| {
             let file = folder.join(program.name()).with_extension(ending);
-            is_program(&file).then_some(file)
+            let facts = file.metadata().ok()?;
+            is_program(&facts).then_some((file, facts))
         })
     })
 }
@@ -30,7 +36,7 @@ pub(super) fn search_path(file: &Path) -> OsString {
     env::join_paths(all).unwrap_or_default()
 }
 
-fn folders() -> Vec<PathBuf> {
+pub(super) fn folders() -> Vec<PathBuf> {
     let path = env::var_os("PATH").unwrap_or_default();
     let mut folders: Vec<PathBuf> = env::split_paths(&path)
         .filter(|folder| folder.is_absolute())
@@ -74,13 +80,12 @@ fn node_versions(folder: &Path) -> Vec<PathBuf> {
 }
 
 #[cfg(unix)]
-fn is_program(file: &Path) -> bool {
+fn is_program(facts: &Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
-    file.metadata()
-        .is_ok_and(|facts| facts.is_file() && facts.permissions().mode() & 0o111 != 0)
+    facts.is_file() && facts.permissions().mode() & 0o111 != 0
 }
 
 #[cfg(not(unix))]
-fn is_program(file: &Path) -> bool {
-    file.is_file()
+fn is_program(facts: &Metadata) -> bool {
+    facts.is_file()
 }

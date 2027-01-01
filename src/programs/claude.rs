@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::PathBuf;
 
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
@@ -13,7 +13,7 @@ use super::driver::{
 };
 use super::launch::Launch;
 use super::process::{Children, Input, Process};
-use crate::folders::{delete, folders_in, write_private};
+use crate::folders::{delete, write_private};
 use crate::tool_server::{Pass, REPLY_LIMIT};
 
 const ADDRESS_VARIABLE: &str = "TAMA_TOOLS_ADDRESS";
@@ -87,8 +87,8 @@ pub(super) async fn open(
     })
 }
 
-pub(super) fn remove(settings: &Path, session: &str) -> anyhow::Result<()> {
-    for project in folders_in(&settings.join("projects"))? {
+pub(super) fn remove(projects: &[PathBuf], session: &str) -> anyhow::Result<()> {
+    for project in projects {
         delete(&project.join(format!("{session}.jsonl")))?;
         delete(&project.join(session))?;
     }
@@ -103,10 +103,7 @@ async fn start(
     children: &Children,
 ) -> Result<(Process, Value), Outcome> {
     let settings = launch.folders.own.join("settings.json");
-    let servers = launch.folders.own.join("tools.json");
-    write_private(&settings, lockdown().to_string().as_bytes())
-        .and_then(|()| write_private(&servers, tool_servers().to_string().as_bytes()))
-        .map_err(cannot_start)?;
+    write_private(&settings, lockdown().to_string().as_bytes()).map_err(cannot_start)?;
 
     let mut command = launch.command();
     command
@@ -141,6 +138,8 @@ async fn start(
         .env("CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO", "1")
         .env("DISABLE_AUTOUPDATER", "1");
     if let Some(pass) = tools {
+        let servers = launch.folders.own.join("tools.json");
+        write_private(&servers, tool_servers().to_string().as_bytes()).map_err(cannot_start)?;
         let reply_limit = REPLY_LIMIT.as_millis().to_string();
         command
             .args(["--tools", &format!("{WEB_SEARCH},Agent")])
@@ -369,7 +368,9 @@ impl Claude {
             "content_block_delta" => {
                 let delta = &event["delta"];
                 if let Some(text) = delta["text"].as_str() {
-                    self.streamed.insert(self.message.clone());
+                    if !self.streamed.contains(self.message.as_str()) {
+                        self.streamed.insert(self.message.clone());
+                    }
                     return self.text.text(text).into_iter().collect();
                 }
                 thinking(&delta["thinking"]).into_iter().collect()
