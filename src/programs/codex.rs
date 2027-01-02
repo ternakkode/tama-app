@@ -434,7 +434,8 @@ impl Codex {
             }
             "item/agentMessage/delta" => {
                 let item = params["itemId"].as_str().unwrap_or_default();
-                if self.streamed.insert(item.to_owned()) {
+                if !self.streamed.contains(item) {
+                    self.streamed.insert(item.to_owned());
                     self.text.broken();
                 }
                 let text = params["delta"].as_str().unwrap_or_default();

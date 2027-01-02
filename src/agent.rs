@@ -188,10 +188,12 @@ impl Agent {
         }
 
         let programs = Arc::new(Programs::new(self.folders.clone(), self.children.clone()));
+        let mut statuses = programs.statuses();
+        statuses.mark_changed();
         tokio::select! {
             () = stop => {}
             () = programs.keep_checked() => {}
-            () = watch_programs(programs.statuses(), |programs| {
+            () = watch_programs(statuses, |programs| {
                 self.state.send_modify(|state| state.programs = programs);
             }) => {}
             () = self.follow_connection(&programs) => {}
@@ -280,13 +282,14 @@ impl Agent {
         children: &Children,
     ) -> anyhow::Result<Option<Refused>> {
         self.folders.keep_sessions_only_of(connection.computer_id);
-        let (socket, format) = match link::connect(connection, programs).await? {
+        let mut statuses = programs.statuses();
+        let (socket, format) = match link::connect(connection, &mut statuses).await? {
             Greeting::Welcome(socket, format) => (socket, format),
             Greeting::Refused(reason) => return Ok(Some(reason)),
         };
         self.show_link(Link::Connected);
         let children = children.child();
-        let ended = link::serve(*socket, format, programs, &children).await;
+        let ended = link::serve(*socket, format, programs, statuses, &children).await;
         children.stop().await;
         ended
     }

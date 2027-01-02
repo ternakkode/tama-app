@@ -333,7 +333,8 @@ fn check(ask: &Ask) -> Result<(), &'static str> {
 }
 
 fn check_session(session: &str) -> Result<(), &'static str> {
-    let same = Uuid::parse_str(session).is_ok_and(|id| id.hyphenated().to_string() == session);
+    let same = Uuid::parse_str(session)
+        .is_ok_and(|id| id.hyphenated().encode_lower(&mut Uuid::encode_buffer()) == session);
     same.then_some(()).ok_or("that is not a session id")
 }
 
